@@ -1664,6 +1664,9 @@ NetworkDevicesCardEditor.styles = i`
         }
         .text b {
             font-weight: 500;
+        }
+        .text b,
+        .text small {
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
