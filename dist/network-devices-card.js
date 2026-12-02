@@ -1,0 +1,2098 @@
+/*! network-devices-card 1.0.0 | MIT License */
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __decorateClass = (decorators, target, key, kind) => {
+  var result = kind > 1 ? void 0 : kind ? __getOwnPropDesc(target, key) : target;
+  for (var i5 = decorators.length - 1, decorator; i5 >= 0; i5--)
+    if (decorator = decorators[i5])
+      result = (kind ? decorator(target, key, result) : decorator(result)) || result;
+  if (kind && result) __defProp(target, key, result);
+  return result;
+};
+
+// node_modules/@lit/reactive-element/css-tag.js
+var t = globalThis;
+var e = t.ShadowRoot && (void 0 === t.ShadyCSS || t.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype;
+var s = /* @__PURE__ */ Symbol();
+var o = /* @__PURE__ */ new WeakMap();
+var n = class {
+  constructor(t4, e5, o6) {
+    if (this._$cssResult$ = true, o6 !== s) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
+    this.cssText = t4, this.t = e5;
+  }
+  get styleSheet() {
+    let t4 = this.o;
+    const s4 = this.t;
+    if (e && void 0 === t4) {
+      const e5 = void 0 !== s4 && 1 === s4.length;
+      e5 && (t4 = o.get(s4)), void 0 === t4 && ((this.o = t4 = new CSSStyleSheet()).replaceSync(this.cssText), e5 && o.set(s4, t4));
+    }
+    return t4;
+  }
+  toString() {
+    return this.cssText;
+  }
+};
+var r = (t4) => new n("string" == typeof t4 ? t4 : t4 + "", void 0, s);
+var i = (t4, ...e5) => {
+  const o6 = 1 === t4.length ? t4[0] : e5.reduce((e6, s4, o7) => e6 + ((t5) => {
+    if (true === t5._$cssResult$) return t5.cssText;
+    if ("number" == typeof t5) return t5;
+    throw Error("Value passed to 'css' function must be a 'css' function result: " + t5 + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
+  })(s4) + t4[o7 + 1], t4[0]);
+  return new n(o6, t4, s);
+};
+var S = (s4, o6) => {
+  if (e) s4.adoptedStyleSheets = o6.map((t4) => t4 instanceof CSSStyleSheet ? t4 : t4.styleSheet);
+  else for (const e5 of o6) {
+    const o7 = document.createElement("style"), n5 = t.litNonce;
+    void 0 !== n5 && o7.setAttribute("nonce", n5), o7.textContent = e5.cssText, s4.appendChild(o7);
+  }
+};
+var c = e ? (t4) => t4 : (t4) => t4 instanceof CSSStyleSheet ? ((t5) => {
+  let e5 = "";
+  for (const s4 of t5.cssRules) e5 += s4.cssText;
+  return r(e5);
+})(t4) : t4;
+
+// node_modules/@lit/reactive-element/reactive-element.js
+var { is: i2, defineProperty: e2, getOwnPropertyDescriptor: h, getOwnPropertyNames: r2, getOwnPropertySymbols: o2, getPrototypeOf: n2 } = Object;
+var a = globalThis;
+var c2 = a.trustedTypes;
+var l = c2 ? c2.emptyScript : "";
+var p = a.reactiveElementPolyfillSupport;
+var d = (t4, s4) => t4;
+var u = { toAttribute(t4, s4) {
+  switch (s4) {
+    case Boolean:
+      t4 = t4 ? l : null;
+      break;
+    case Object:
+    case Array:
+      t4 = null == t4 ? t4 : JSON.stringify(t4);
+  }
+  return t4;
+}, fromAttribute(t4, s4) {
+  let i5 = t4;
+  switch (s4) {
+    case Boolean:
+      i5 = null !== t4;
+      break;
+    case Number:
+      i5 = null === t4 ? null : Number(t4);
+      break;
+    case Object:
+    case Array:
+      try {
+        i5 = JSON.parse(t4);
+      } catch (t5) {
+        i5 = null;
+      }
+  }
+  return i5;
+} };
+var f = (t4, s4) => !i2(t4, s4);
+var b = { attribute: true, type: String, converter: u, reflect: false, useDefault: false, hasChanged: f };
+Symbol.metadata ?? (Symbol.metadata = /* @__PURE__ */ Symbol("metadata")), a.litPropertyMetadata ?? (a.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
+var y = class extends HTMLElement {
+  static addInitializer(t4) {
+    this._$Ei(), (this.l ?? (this.l = [])).push(t4);
+  }
+  static get observedAttributes() {
+    return this.finalize(), this._$Eh && [...this._$Eh.keys()];
+  }
+  static createProperty(t4, s4 = b) {
+    if (s4.state && (s4.attribute = false), this._$Ei(), this.prototype.hasOwnProperty(t4) && ((s4 = Object.create(s4)).wrapped = true), this.elementProperties.set(t4, s4), !s4.noAccessor) {
+      const i5 = /* @__PURE__ */ Symbol(), h3 = this.getPropertyDescriptor(t4, i5, s4);
+      void 0 !== h3 && e2(this.prototype, t4, h3);
+    }
+  }
+  static getPropertyDescriptor(t4, s4, i5) {
+    const { get: e5, set: r6 } = h(this.prototype, t4) ?? { get() {
+      return this[s4];
+    }, set(t5) {
+      this[s4] = t5;
+    } };
+    return { get: e5, set(s5) {
+      const h3 = e5?.call(this);
+      r6?.call(this, s5), this.requestUpdate(t4, h3, i5);
+    }, configurable: true, enumerable: true };
+  }
+  static getPropertyOptions(t4) {
+    return this.elementProperties.get(t4) ?? b;
+  }
+  static _$Ei() {
+    if (this.hasOwnProperty(d("elementProperties"))) return;
+    const t4 = n2(this);
+    t4.finalize(), void 0 !== t4.l && (this.l = [...t4.l]), this.elementProperties = new Map(t4.elementProperties);
+  }
+  static finalize() {
+    if (this.hasOwnProperty(d("finalized"))) return;
+    if (this.finalized = true, this._$Ei(), this.hasOwnProperty(d("properties"))) {
+      const t5 = this.properties, s4 = [...r2(t5), ...o2(t5)];
+      for (const i5 of s4) this.createProperty(i5, t5[i5]);
+    }
+    const t4 = this[Symbol.metadata];
+    if (null !== t4) {
+      const s4 = litPropertyMetadata.get(t4);
+      if (void 0 !== s4) for (const [t5, i5] of s4) this.elementProperties.set(t5, i5);
+    }
+    this._$Eh = /* @__PURE__ */ new Map();
+    for (const [t5, s4] of this.elementProperties) {
+      const i5 = this._$Eu(t5, s4);
+      void 0 !== i5 && this._$Eh.set(i5, t5);
+    }
+    this.elementStyles = this.finalizeStyles(this.styles);
+  }
+  static finalizeStyles(s4) {
+    const i5 = [];
+    if (Array.isArray(s4)) {
+      const e5 = new Set(s4.flat(1 / 0).reverse());
+      for (const s5 of e5) i5.unshift(c(s5));
+    } else void 0 !== s4 && i5.push(c(s4));
+    return i5;
+  }
+  static _$Eu(t4, s4) {
+    const i5 = s4.attribute;
+    return false === i5 ? void 0 : "string" == typeof i5 ? i5 : "string" == typeof t4 ? t4.toLowerCase() : void 0;
+  }
+  constructor() {
+    super(), this._$Ep = void 0, this.isUpdatePending = false, this.hasUpdated = false, this._$Em = null, this._$Ev();
+  }
+  _$Ev() {
+    this._$ES = new Promise((t4) => this.enableUpdating = t4), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((t4) => t4(this));
+  }
+  addController(t4) {
+    (this._$EO ?? (this._$EO = /* @__PURE__ */ new Set())).add(t4), void 0 !== this.renderRoot && this.isConnected && t4.hostConnected?.();
+  }
+  removeController(t4) {
+    this._$EO?.delete(t4);
+  }
+  _$E_() {
+    const t4 = /* @__PURE__ */ new Map(), s4 = this.constructor.elementProperties;
+    for (const i5 of s4.keys()) this.hasOwnProperty(i5) && (t4.set(i5, this[i5]), delete this[i5]);
+    t4.size > 0 && (this._$Ep = t4);
+  }
+  createRenderRoot() {
+    const t4 = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
+    return S(t4, this.constructor.elementStyles), t4;
+  }
+  connectedCallback() {
+    this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this.enableUpdating(true), this._$EO?.forEach((t4) => t4.hostConnected?.());
+  }
+  enableUpdating(t4) {
+  }
+  disconnectedCallback() {
+    this._$EO?.forEach((t4) => t4.hostDisconnected?.());
+  }
+  attributeChangedCallback(t4, s4, i5) {
+    this._$AK(t4, i5);
+  }
+  _$ET(t4, s4) {
+    const i5 = this.constructor.elementProperties.get(t4), e5 = this.constructor._$Eu(t4, i5);
+    if (void 0 !== e5 && true === i5.reflect) {
+      const h3 = (void 0 !== i5.converter?.toAttribute ? i5.converter : u).toAttribute(s4, i5.type);
+      this._$Em = t4, null == h3 ? this.removeAttribute(e5) : this.setAttribute(e5, h3), this._$Em = null;
+    }
+  }
+  _$AK(t4, s4) {
+    const i5 = this.constructor, e5 = i5._$Eh.get(t4);
+    if (void 0 !== e5 && this._$Em !== e5) {
+      const t5 = i5.getPropertyOptions(e5), h3 = "function" == typeof t5.converter ? { fromAttribute: t5.converter } : void 0 !== t5.converter?.fromAttribute ? t5.converter : u;
+      this._$Em = e5;
+      const r6 = h3.fromAttribute(s4, t5.type);
+      this[e5] = r6 ?? this._$Ej?.get(e5) ?? r6, this._$Em = null;
+    }
+  }
+  requestUpdate(t4, s4, i5, e5 = false, h3) {
+    if (void 0 !== t4) {
+      const r6 = this.constructor;
+      if (false === e5 && (h3 = this[t4]), i5 ?? (i5 = r6.getPropertyOptions(t4)), !((i5.hasChanged ?? f)(h3, s4) || i5.useDefault && i5.reflect && h3 === this._$Ej?.get(t4) && !this.hasAttribute(r6._$Eu(t4, i5)))) return;
+      this.C(t4, s4, i5);
+    }
+    false === this.isUpdatePending && (this._$ES = this._$EP());
+  }
+  C(t4, s4, { useDefault: i5, reflect: e5, wrapped: h3 }, r6) {
+    i5 && !(this._$Ej ?? (this._$Ej = /* @__PURE__ */ new Map())).has(t4) && (this._$Ej.set(t4, r6 ?? s4 ?? this[t4]), true !== h3 || void 0 !== r6) || (this._$AL.has(t4) || (this.hasUpdated || i5 || (s4 = void 0), this._$AL.set(t4, s4)), true === e5 && this._$Em !== t4 && (this._$Eq ?? (this._$Eq = /* @__PURE__ */ new Set())).add(t4));
+  }
+  async _$EP() {
+    this.isUpdatePending = true;
+    try {
+      await this._$ES;
+    } catch (t5) {
+      Promise.reject(t5);
+    }
+    const t4 = this.scheduleUpdate();
+    return null != t4 && await t4, !this.isUpdatePending;
+  }
+  scheduleUpdate() {
+    return this.performUpdate();
+  }
+  performUpdate() {
+    if (!this.isUpdatePending) return;
+    if (!this.hasUpdated) {
+      if (this.renderRoot ?? (this.renderRoot = this.createRenderRoot()), this._$Ep) {
+        for (const [t6, s5] of this._$Ep) this[t6] = s5;
+        this._$Ep = void 0;
+      }
+      const t5 = this.constructor.elementProperties;
+      if (t5.size > 0) for (const [s5, i5] of t5) {
+        const { wrapped: t6 } = i5, e5 = this[s5];
+        true !== t6 || this._$AL.has(s5) || void 0 === e5 || this.C(s5, void 0, i5, e5);
+      }
+    }
+    let t4 = false;
+    const s4 = this._$AL;
+    try {
+      t4 = this.shouldUpdate(s4), t4 ? (this.willUpdate(s4), this._$EO?.forEach((t5) => t5.hostUpdate?.()), this.update(s4)) : this._$EM();
+    } catch (s5) {
+      throw t4 = false, this._$EM(), s5;
+    }
+    t4 && this._$AE(s4);
+  }
+  willUpdate(t4) {
+  }
+  _$AE(t4) {
+    this._$EO?.forEach((t5) => t5.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = true, this.firstUpdated(t4)), this.updated(t4);
+  }
+  _$EM() {
+    this._$AL = /* @__PURE__ */ new Map(), this.isUpdatePending = false;
+  }
+  get updateComplete() {
+    return this.getUpdateComplete();
+  }
+  getUpdateComplete() {
+    return this._$ES;
+  }
+  shouldUpdate(t4) {
+    return true;
+  }
+  update(t4) {
+    this._$Eq && (this._$Eq = this._$Eq.forEach((t5) => this._$ET(t5, this[t5]))), this._$EM();
+  }
+  updated(t4) {
+  }
+  firstUpdated(t4) {
+  }
+};
+y.elementStyles = [], y.shadowRootOptions = { mode: "open" }, y[d("elementProperties")] = /* @__PURE__ */ new Map(), y[d("finalized")] = /* @__PURE__ */ new Map(), p?.({ ReactiveElement: y }), (a.reactiveElementVersions ?? (a.reactiveElementVersions = [])).push("2.1.2");
+
+// node_modules/lit-html/lit-html.js
+var t2 = globalThis;
+var i3 = (t4) => t4;
+var s2 = t2.trustedTypes;
+var e3 = s2 ? s2.createPolicy("lit-html", { createHTML: (t4) => t4 }) : void 0;
+var h2 = "$lit$";
+var o3 = `lit$${Math.random().toFixed(9).slice(2)}$`;
+var n3 = "?" + o3;
+var r3 = `<${n3}>`;
+var l2 = document;
+var c3 = () => l2.createComment("");
+var a2 = (t4) => null === t4 || "object" != typeof t4 && "function" != typeof t4;
+var u2 = Array.isArray;
+var d2 = (t4) => u2(t4) || "function" == typeof t4?.[Symbol.iterator];
+var f2 = "[ 	\n\f\r]";
+var v = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
+var _ = /-->/g;
+var m = />/g;
+var p2 = RegExp(`>|${f2}(?:([^\\s"'>=/]+)(${f2}*=${f2}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g");
+var g = /'/g;
+var $ = /"/g;
+var y2 = /^(?:script|style|textarea|title)$/i;
+var x = (t4) => (i5, ...s4) => ({ _$litType$: t4, strings: i5, values: s4 });
+var b2 = x(1);
+var w = x(2);
+var T = x(3);
+var E = /* @__PURE__ */ Symbol.for("lit-noChange");
+var A = /* @__PURE__ */ Symbol.for("lit-nothing");
+var C = /* @__PURE__ */ new WeakMap();
+var P = l2.createTreeWalker(l2, 129);
+function V(t4, i5) {
+  if (!u2(t4) || !t4.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return void 0 !== e3 ? e3.createHTML(i5) : i5;
+}
+var N = (t4, i5) => {
+  const s4 = t4.length - 1, e5 = [];
+  let n5, l3 = 2 === i5 ? "<svg>" : 3 === i5 ? "<math>" : "", c4 = v;
+  for (let i6 = 0; i6 < s4; i6++) {
+    const s5 = t4[i6];
+    let a3, u3, d3 = -1, f3 = 0;
+    for (; f3 < s5.length && (c4.lastIndex = f3, u3 = c4.exec(s5), null !== u3); ) f3 = c4.lastIndex, c4 === v ? "!--" === u3[1] ? c4 = _ : void 0 !== u3[1] ? c4 = m : void 0 !== u3[2] ? (y2.test(u3[2]) && (n5 = RegExp("</" + u3[2], "g")), c4 = p2) : void 0 !== u3[3] && (c4 = p2) : c4 === p2 ? ">" === u3[0] ? (c4 = n5 ?? v, d3 = -1) : void 0 === u3[1] ? d3 = -2 : (d3 = c4.lastIndex - u3[2].length, a3 = u3[1], c4 = void 0 === u3[3] ? p2 : '"' === u3[3] ? $ : g) : c4 === $ || c4 === g ? c4 = p2 : c4 === _ || c4 === m ? c4 = v : (c4 = p2, n5 = void 0);
+    const x2 = c4 === p2 && t4[i6 + 1].startsWith("/>") ? " " : "";
+    l3 += c4 === v ? s5 + r3 : d3 >= 0 ? (e5.push(a3), s5.slice(0, d3) + h2 + s5.slice(d3) + o3 + x2) : s5 + o3 + (-2 === d3 ? i6 : x2);
+  }
+  return [V(t4, l3 + (t4[s4] || "<?>") + (2 === i5 ? "</svg>" : 3 === i5 ? "</math>" : "")), e5];
+};
+var S2 = class _S {
+  constructor({ strings: t4, _$litType$: i5 }, e5) {
+    let r6;
+    this.parts = [];
+    let l3 = 0, a3 = 0;
+    const u3 = t4.length - 1, d3 = this.parts, [f3, v2] = N(t4, i5);
+    if (this.el = _S.createElement(f3, e5), P.currentNode = this.el.content, 2 === i5 || 3 === i5) {
+      const t5 = this.el.content.firstChild;
+      t5.replaceWith(...t5.childNodes);
+    }
+    for (; null !== (r6 = P.nextNode()) && d3.length < u3; ) {
+      if (1 === r6.nodeType) {
+        if (r6.hasAttributes()) for (const t5 of r6.getAttributeNames()) if (t5.endsWith(h2)) {
+          const i6 = v2[a3++], s4 = r6.getAttribute(t5).split(o3), e6 = /([.?@])?(.*)/.exec(i6);
+          d3.push({ type: 1, index: l3, name: e6[2], strings: s4, ctor: "." === e6[1] ? I : "?" === e6[1] ? L : "@" === e6[1] ? z : H }), r6.removeAttribute(t5);
+        } else t5.startsWith(o3) && (d3.push({ type: 6, index: l3 }), r6.removeAttribute(t5));
+        if (y2.test(r6.tagName)) {
+          const t5 = r6.textContent.split(o3), i6 = t5.length - 1;
+          if (i6 > 0) {
+            r6.textContent = s2 ? s2.emptyScript : "";
+            for (let s4 = 0; s4 < i6; s4++) r6.append(t5[s4], c3()), P.nextNode(), d3.push({ type: 2, index: ++l3 });
+            r6.append(t5[i6], c3());
+          }
+        }
+      } else if (8 === r6.nodeType) if (r6.data === n3) d3.push({ type: 2, index: l3 });
+      else {
+        let t5 = -1;
+        for (; -1 !== (t5 = r6.data.indexOf(o3, t5 + 1)); ) d3.push({ type: 7, index: l3 }), t5 += o3.length - 1;
+      }
+      l3++;
+    }
+  }
+  static createElement(t4, i5) {
+    const s4 = l2.createElement("template");
+    return s4.innerHTML = t4, s4;
+  }
+};
+function M(t4, i5, s4 = t4, e5) {
+  if (i5 === E) return i5;
+  let h3 = void 0 !== e5 ? s4._$Co?.[e5] : s4._$Cl;
+  const o6 = a2(i5) ? void 0 : i5._$litDirective$;
+  return h3?.constructor !== o6 && (h3?._$AO?.(false), void 0 === o6 ? h3 = void 0 : (h3 = new o6(t4), h3._$AT(t4, s4, e5)), void 0 !== e5 ? (s4._$Co ?? (s4._$Co = []))[e5] = h3 : s4._$Cl = h3), void 0 !== h3 && (i5 = M(t4, h3._$AS(t4, i5.values), h3, e5)), i5;
+}
+var R = class {
+  constructor(t4, i5) {
+    this._$AV = [], this._$AN = void 0, this._$AD = t4, this._$AM = i5;
+  }
+  get parentNode() {
+    return this._$AM.parentNode;
+  }
+  get _$AU() {
+    return this._$AM._$AU;
+  }
+  u(t4) {
+    const { el: { content: i5 }, parts: s4 } = this._$AD, e5 = (t4?.creationScope ?? l2).importNode(i5, true);
+    P.currentNode = e5;
+    let h3 = P.nextNode(), o6 = 0, n5 = 0, r6 = s4[0];
+    for (; void 0 !== r6; ) {
+      if (o6 === r6.index) {
+        let i6;
+        2 === r6.type ? i6 = new k(h3, h3.nextSibling, this, t4) : 1 === r6.type ? i6 = new r6.ctor(h3, r6.name, r6.strings, this, t4) : 6 === r6.type && (i6 = new Z(h3, this, t4)), this._$AV.push(i6), r6 = s4[++n5];
+      }
+      o6 !== r6?.index && (h3 = P.nextNode(), o6++);
+    }
+    return P.currentNode = l2, e5;
+  }
+  p(t4) {
+    let i5 = 0;
+    for (const s4 of this._$AV) void 0 !== s4 && (void 0 !== s4.strings ? (s4._$AI(t4, s4, i5), i5 += s4.strings.length - 2) : s4._$AI(t4[i5])), i5++;
+  }
+};
+var k = class _k {
+  get _$AU() {
+    return this._$AM?._$AU ?? this._$Cv;
+  }
+  constructor(t4, i5, s4, e5) {
+    this.type = 2, this._$AH = A, this._$AN = void 0, this._$AA = t4, this._$AB = i5, this._$AM = s4, this.options = e5, this._$Cv = e5?.isConnected ?? true;
+  }
+  get parentNode() {
+    let t4 = this._$AA.parentNode;
+    const i5 = this._$AM;
+    return void 0 !== i5 && 11 === t4?.nodeType && (t4 = i5.parentNode), t4;
+  }
+  get startNode() {
+    return this._$AA;
+  }
+  get endNode() {
+    return this._$AB;
+  }
+  _$AI(t4, i5 = this) {
+    t4 = M(this, t4, i5), a2(t4) ? t4 === A || null == t4 || "" === t4 ? (this._$AH !== A && this._$AR(), this._$AH = A) : t4 !== this._$AH && t4 !== E && this._(t4) : void 0 !== t4._$litType$ ? this.$(t4) : void 0 !== t4.nodeType ? this.T(t4) : d2(t4) ? this.k(t4) : this._(t4);
+  }
+  O(t4) {
+    return this._$AA.parentNode.insertBefore(t4, this._$AB);
+  }
+  T(t4) {
+    this._$AH !== t4 && (this._$AR(), this._$AH = this.O(t4));
+  }
+  _(t4) {
+    this._$AH !== A && a2(this._$AH) ? this._$AA.nextSibling.data = t4 : this.T(l2.createTextNode(t4)), this._$AH = t4;
+  }
+  $(t4) {
+    const { values: i5, _$litType$: s4 } = t4, e5 = "number" == typeof s4 ? this._$AC(t4) : (void 0 === s4.el && (s4.el = S2.createElement(V(s4.h, s4.h[0]), this.options)), s4);
+    if (this._$AH?._$AD === e5) this._$AH.p(i5);
+    else {
+      const t5 = new R(e5, this), s5 = t5.u(this.options);
+      t5.p(i5), this.T(s5), this._$AH = t5;
+    }
+  }
+  _$AC(t4) {
+    let i5 = C.get(t4.strings);
+    return void 0 === i5 && C.set(t4.strings, i5 = new S2(t4)), i5;
+  }
+  k(t4) {
+    u2(this._$AH) || (this._$AH = [], this._$AR());
+    const i5 = this._$AH;
+    let s4, e5 = 0;
+    for (const h3 of t4) e5 === i5.length ? i5.push(s4 = new _k(this.O(c3()), this.O(c3()), this, this.options)) : s4 = i5[e5], s4._$AI(h3), e5++;
+    e5 < i5.length && (this._$AR(s4 && s4._$AB.nextSibling, e5), i5.length = e5);
+  }
+  _$AR(t4 = this._$AA.nextSibling, s4) {
+    for (this._$AP?.(false, true, s4); t4 !== this._$AB; ) {
+      const s5 = i3(t4).nextSibling;
+      i3(t4).remove(), t4 = s5;
+    }
+  }
+  setConnected(t4) {
+    void 0 === this._$AM && (this._$Cv = t4, this._$AP?.(t4));
+  }
+};
+var H = class {
+  get tagName() {
+    return this.element.tagName;
+  }
+  get _$AU() {
+    return this._$AM._$AU;
+  }
+  constructor(t4, i5, s4, e5, h3) {
+    this.type = 1, this._$AH = A, this._$AN = void 0, this.element = t4, this.name = i5, this._$AM = e5, this.options = h3, s4.length > 2 || "" !== s4[0] || "" !== s4[1] ? (this._$AH = Array(s4.length - 1).fill(new String()), this.strings = s4) : this._$AH = A;
+  }
+  _$AI(t4, i5 = this, s4, e5) {
+    const h3 = this.strings;
+    let o6 = false;
+    if (void 0 === h3) t4 = M(this, t4, i5, 0), o6 = !a2(t4) || t4 !== this._$AH && t4 !== E, o6 && (this._$AH = t4);
+    else {
+      const e6 = t4;
+      let n5, r6;
+      for (t4 = h3[0], n5 = 0; n5 < h3.length - 1; n5++) r6 = M(this, e6[s4 + n5], i5, n5), r6 === E && (r6 = this._$AH[n5]), o6 || (o6 = !a2(r6) || r6 !== this._$AH[n5]), r6 === A ? t4 = A : t4 !== A && (t4 += (r6 ?? "") + h3[n5 + 1]), this._$AH[n5] = r6;
+    }
+    o6 && !e5 && this.j(t4);
+  }
+  j(t4) {
+    t4 === A ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t4 ?? "");
+  }
+};
+var I = class extends H {
+  constructor() {
+    super(...arguments), this.type = 3;
+  }
+  j(t4) {
+    this.element[this.name] = t4 === A ? void 0 : t4;
+  }
+};
+var L = class extends H {
+  constructor() {
+    super(...arguments), this.type = 4;
+  }
+  j(t4) {
+    this.element.toggleAttribute(this.name, !!t4 && t4 !== A);
+  }
+};
+var z = class extends H {
+  constructor(t4, i5, s4, e5, h3) {
+    super(t4, i5, s4, e5, h3), this.type = 5;
+  }
+  _$AI(t4, i5 = this) {
+    if ((t4 = M(this, t4, i5, 0) ?? A) === E) return;
+    const s4 = this._$AH, e5 = t4 === A && s4 !== A || t4.capture !== s4.capture || t4.once !== s4.once || t4.passive !== s4.passive, h3 = t4 !== A && (s4 === A || e5);
+    e5 && this.element.removeEventListener(this.name, this, s4), h3 && this.element.addEventListener(this.name, this, t4), this._$AH = t4;
+  }
+  handleEvent(t4) {
+    "function" == typeof this._$AH ? this._$AH.call(this.options?.host ?? this.element, t4) : this._$AH.handleEvent(t4);
+  }
+};
+var Z = class {
+  constructor(t4, i5, s4) {
+    this.element = t4, this.type = 6, this._$AN = void 0, this._$AM = i5, this.options = s4;
+  }
+  get _$AU() {
+    return this._$AM._$AU;
+  }
+  _$AI(t4) {
+    M(this, t4);
+  }
+};
+var B = t2.litHtmlPolyfillSupport;
+B?.(S2, k), (t2.litHtmlVersions ?? (t2.litHtmlVersions = [])).push("3.3.3");
+var D = (t4, i5, s4) => {
+  const e5 = s4?.renderBefore ?? i5;
+  let h3 = e5._$litPart$;
+  if (void 0 === h3) {
+    const t5 = s4?.renderBefore ?? null;
+    e5._$litPart$ = h3 = new k(i5.insertBefore(c3(), t5), t5, void 0, s4 ?? {});
+  }
+  return h3._$AI(t4), h3;
+};
+
+// node_modules/lit-element/lit-element.js
+var s3 = globalThis;
+var i4 = class extends y {
+  constructor() {
+    super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
+  }
+  createRenderRoot() {
+    var _a;
+    const t4 = super.createRenderRoot();
+    return (_a = this.renderOptions).renderBefore ?? (_a.renderBefore = t4.firstChild), t4;
+  }
+  update(t4) {
+    const r6 = this.render();
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t4), this._$Do = D(r6, this.renderRoot, this.renderOptions);
+  }
+  connectedCallback() {
+    super.connectedCallback(), this._$Do?.setConnected(true);
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback(), this._$Do?.setConnected(false);
+  }
+  render() {
+    return E;
+  }
+};
+i4._$litElement$ = true, i4["finalized"] = true, s3.litElementHydrateSupport?.({ LitElement: i4 });
+var o4 = s3.litElementPolyfillSupport;
+o4?.({ LitElement: i4 });
+(s3.litElementVersions ?? (s3.litElementVersions = [])).push("4.2.2");
+
+// node_modules/@lit/reactive-element/decorators/custom-element.js
+var t3 = (t4) => (e5, o6) => {
+  void 0 !== o6 ? o6.addInitializer(() => {
+    customElements.define(t4, e5);
+  }) : customElements.define(t4, e5);
+};
+
+// node_modules/@lit/reactive-element/decorators/property.js
+var o5 = { attribute: true, type: String, converter: u, reflect: false, hasChanged: f };
+var r4 = (t4 = o5, e5, r6) => {
+  const { kind: n5, metadata: i5 } = r6;
+  let s4 = globalThis.litPropertyMetadata.get(i5);
+  if (void 0 === s4 && globalThis.litPropertyMetadata.set(i5, s4 = /* @__PURE__ */ new Map()), "setter" === n5 && ((t4 = Object.create(t4)).wrapped = true), s4.set(r6.name, t4), "accessor" === n5) {
+    const { name: o6 } = r6;
+    return { set(r7) {
+      const n6 = e5.get.call(this);
+      e5.set.call(this, r7), this.requestUpdate(o6, n6, t4, true, r7);
+    }, init(e6) {
+      return void 0 !== e6 && this.C(o6, void 0, t4, e6), e6;
+    } };
+  }
+  if ("setter" === n5) {
+    const { name: o6 } = r6;
+    return function(r7) {
+      const n6 = this[o6];
+      e5.call(this, r7), this.requestUpdate(o6, n6, t4, true, r7);
+    };
+  }
+  throw Error("Unsupported decorator location: " + n5);
+};
+function n4(t4) {
+  return (e5, o6) => "object" == typeof o6 ? r4(t4, e5, o6) : ((t5, e6, o7) => {
+    const r6 = e6.hasOwnProperty(o7);
+    return e6.constructor.createProperty(o7, t5), r6 ? Object.getOwnPropertyDescriptor(e6, o7) : void 0;
+  })(t4, e5, o6);
+}
+
+// node_modules/@lit/reactive-element/decorators/state.js
+function r5(r6) {
+  return n4({ ...r6, state: true, attribute: false });
+}
+
+// src/const.ts
+var CARD_VERSION = "1.0.0";
+var DEFAULT_SCROLL_INDICATOR = "both";
+
+// src/fade.ts
+var SCROLL_INDICATORS = ["both", "fade", "scrollbar"];
+function validScrollIndicator(config) {
+  return config.scroll_indicator === void 0 || config.scroll_indicator === null || SCROLL_INDICATORS.includes(config.scroll_indicator);
+}
+function scrollIndicator(config, fallback) {
+  return config.scroll_indicator ?? fallback;
+}
+function scrollIndicatorSchema(text) {
+  return [
+    {
+      name: "scroll_indicator",
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: SCROLL_INDICATORS.map((value) => ({ value, label: text(`editor.scroll_indicator_${value}`) }))
+        }
+      }
+    }
+  ];
+}
+function scrollIndicatorData(config, fallback) {
+  return { ...config, scroll_indicator: scrollIndicator(config, fallback) };
+}
+function tidyScrollIndicator(config, fallback) {
+  const tidied = { ...config };
+  if (scrollIndicator(tidied, fallback) === fallback) {
+    delete tidied.scroll_indicator;
+  }
+  return tidied;
+}
+var fadeStyles = i`
+    .fades {
+        --fade-length: min(24px, 25%);
+        scroll-padding-block: calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)) var(--fade-length, 24px);
+    }
+
+    .fade-top {
+        mask-image: linear-gradient(
+            to bottom,
+            #000 var(--fade-top-offset, 0px),
+            transparent var(--fade-top-offset, 0px),
+            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
+        );
+    }
+
+    .fade-bottom {
+        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px));
+    }
+
+    .fade-top.fade-bottom {
+        mask-image: linear-gradient(
+            to bottom,
+            #000 var(--fade-top-offset, 0px),
+            transparent var(--fade-top-offset, 0px),
+            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
+            #000 calc(100% - var(--fade-length, 24px)),
+            transparent
+        );
+    }
+
+    /* Over the card's own scrollbar style, whatever its selector. */
+    .scroll-hidden {
+        scrollbar-width: none !important;
+    }
+
+    .scroll-hidden::-webkit-scrollbar {
+        display: none;
+    }
+`;
+function markFade(part) {
+  const hidden = part.scrollHeight - part.clientHeight;
+  part.classList.toggle("fade-top", hidden > 1 && part.scrollTop > 1);
+  part.classList.toggle("fade-bottom", hidden > 1 && hidden - part.scrollTop > 1);
+}
+var onScroll = (event) => markFade(event.currentTarget);
+var ScrollFade = class {
+  constructor(host, parts, indicator) {
+    this.host = host;
+    this.parts = parts;
+    this.indicator = indicator;
+    /** Each followed part with the children whose size it watches. */
+    this.followed = /* @__PURE__ */ new Map();
+    this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const part = this.followed.has(target) ? target : target.parentElement;
+        if (part && this.followed.has(part)) {
+          markFade(part);
+        }
+      }
+    });
+    host.addController(this);
+  }
+  hostConnected() {
+    if (this.host.hasUpdated) {
+      this.follow();
+    }
+  }
+  hostUpdated() {
+    if (this.host.isConnected) {
+      this.follow();
+    }
+  }
+  hostDisconnected() {
+    for (const part of [...this.followed.keys()]) {
+      this.forget(part);
+    }
+  }
+  follow() {
+    const indicator = this.indicator();
+    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
+    for (const part of [...this.followed.keys()]) {
+      if (!now.has(part)) {
+        this.forget(part);
+      }
+    }
+    for (const part of now) {
+      if (!this.followed.has(part)) {
+        part.addEventListener("scroll", onScroll, { passive: true });
+        this.resized?.observe(part);
+      }
+      part.classList.add("fades");
+      part.classList.toggle("scroll-hidden", indicator === "fade");
+      const before = this.followed.get(part) ?? [];
+      const children = [...part.children];
+      before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
+      children.filter((child) => !before.includes(child)).forEach((child) => this.resized?.observe(child));
+      this.followed.set(part, children);
+      markFade(part);
+    }
+  }
+  forget(part) {
+    this.followed.get(part)?.forEach((child) => this.resized?.unobserve(child));
+    this.followed.delete(part);
+    part.removeEventListener("scroll", onScroll);
+    this.resized?.unobserve(part);
+    part.classList.remove("fades", "fade-top", "fade-bottom", "scroll-hidden");
+  }
+};
+
+// src/localize/languages/en.json
+var en_default = {
+  common: {
+    name: "Network devices card",
+    description: "Which devices of your network answer, in groups, behind gateways and wifi meshes",
+    title: "Network",
+    no_devices: "Add the devices in the card's settings",
+    invalid_configuration: "Invalid configuration",
+    duplicate_gateway: "Two gateways have the id {id}",
+    unknown_via: "No gateway has the id {via} that a via names",
+    via_loop: "The gateway {id} ends up behind itself",
+    invalid_height: "Invalid height. height and max_height must be positive numbers of pixels, and height_mode auto, fixed or max.",
+    invalid_row_step: "Invalid rounding. row_step must be full or half.",
+    invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar."
+  },
+  card: {
+    connections: "Connections",
+    summary_up_one: "Answers",
+    summary_up_other: "All {count} answer",
+    summary_down: "{down}/{count} not answering",
+    summary_unknown: "{unknown}/{count} unknown",
+    cut_off: "No connection to {names}",
+    up: "answers",
+    down: "not answering",
+    down_for: "not answering for {time}",
+    state_unknown: "state unknown",
+    behind: "Behind {name}",
+    unknown_one: "The state of {count} device is unknown",
+    unknown_other: "The state of {count} devices is unknown",
+    group_down_one: "{count} not answering",
+    group_down_other: "{count} not answering",
+    minutes: "{minutes} min",
+    hours: "{hours} h {minutes} min",
+    days: "{days} d {hours} h"
+  },
+  editor: {
+    title: "Title",
+    gateways: "Gateways",
+    gateways_none: "No gateways",
+    gateway_add: "Add a gateway",
+    gateway_new: "New gateway",
+    groups: "Groups",
+    groups_none: "No groups yet",
+    group_add: "Add a group",
+    group_unnamed: "Group {number}",
+    move_up: "Move up",
+    move_down: "Move down",
+    remove: "Remove",
+    mesh: "mesh of {count}",
+    behind: "behind {name}",
+    devices_one: "{count} device",
+    devices_other: "{count} devices",
+    id: "Id",
+    id_helper: "What the via of the devices behind it names",
+    name: "Name",
+    name_helper: "Shown on the card when the gateway doesn't answer",
+    via: "Behind",
+    via_helper: "The gateway in front of this one, or of the group's devices",
+    entity: "Entity",
+    entity_helper: "The gateway's device. Several make it a mesh, added as nodes.",
+    icon: "Icon",
+    label: "Label",
+    label_helper: "A text beside the icon, which widens the tile",
+    nodes: "Mesh nodes",
+    nodes_helper: "The gateway answers while any of them does",
+    group_name: "Name",
+    devices: "Devices",
+    device_name: "Name",
+    device_name_helper: "Shown when the tile is tapped, instead of the entity's",
+    device_via: "Behind",
+    device_via_helper: "Instead of the group's gateway",
+    row_step: "Rounding in a sections view",
+    row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space",
+    row_step_full: "Whole rows",
+    row_step_half: "Half rows",
+    scroll_indicator: "Scrolling",
+    scroll_indicator_helper: "Shown when the card's height is limited and its content doesn't all fit",
+    scroll_indicator_both: "Faded edge and scrollbar",
+    scroll_indicator_fade: "Faded edge",
+    scroll_indicator_scrollbar: "Scrollbar"
+  }
+};
+
+// src/localize/languages/fi.json
+var fi_default = {
+  common: {
+    name: "Verkkolaitekortti",
+    description: "Mitk\xE4 verkon laitteet vastaavat, ryhmiss\xE4, yhdysk\xE4yt\xE4vien ja wifi-meshien takana",
+    title: "Verkko",
+    no_devices: "Lis\xE4\xE4 laitteet kortin asetuksista",
+    invalid_configuration: "Virheelliset asetukset",
+    duplicate_gateway: "Kahdella yhdysk\xE4yt\xE4v\xE4ll\xE4 on tunnus {id}",
+    unknown_via: "Mill\xE4\xE4n yhdysk\xE4yt\xE4v\xE4ll\xE4 ei ole tunnusta {via}, joka on annettu via-kohdassa",
+    via_loop: "Yhdysk\xE4yt\xE4v\xE4 {id} p\xE4\xE4tyy itsens\xE4 taakse",
+    invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
+    invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
+    invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar."
+  },
+  card: {
+    connections: "Yhteydet",
+    summary_up_one: "Vastaa",
+    summary_up_other: "Kaikki {count} vastaavat",
+    summary_down: "{down}/{count} ei vastaa",
+    summary_unknown: "{unknown}/{count} tila ei tiedossa",
+    cut_off: "{names} ei yhteytt\xE4",
+    up: "vastaa",
+    down: "ei vastaa",
+    down_for: "ei vastaa {time}",
+    state_unknown: "tila ei tiedossa",
+    behind: "{name} takana",
+    unknown_one: "{count} laitteen tila ei tiedossa",
+    unknown_other: "{count} laitteen tila ei tiedossa",
+    group_down_one: "{count} ei vastaa",
+    group_down_other: "{count} ei vastaa",
+    minutes: "{minutes} min",
+    hours: "{hours} t {minutes} min",
+    days: "{days} pv {hours} t"
+  },
+  editor: {
+    title: "Otsikko",
+    gateways: "Yhdysk\xE4yt\xE4v\xE4t",
+    gateways_none: "Ei yhdysk\xE4yt\xE4vi\xE4",
+    gateway_add: "Lis\xE4\xE4 yhdysk\xE4yt\xE4v\xE4",
+    gateway_new: "Uusi yhdysk\xE4yt\xE4v\xE4",
+    groups: "Ryhm\xE4t",
+    groups_none: "Ei viel\xE4 ryhmi\xE4",
+    group_add: "Lis\xE4\xE4 ryhm\xE4",
+    group_unnamed: "Ryhm\xE4 {number}",
+    move_up: "Siirr\xE4 yl\xF6s",
+    move_down: "Siirr\xE4 alas",
+    remove: "Poista",
+    mesh: "{count} solmun mesh",
+    behind: "{name} takana",
+    devices_one: "{count} laite",
+    devices_other: "{count} laitetta",
+    id: "Tunnus",
+    id_helper: "Sen takana olevat laitteet viittaavat t\xE4h\xE4n via-kohdassa",
+    name: "Nimi",
+    name_helper: "N\xE4kyy kortilla, kun yhdysk\xE4yt\xE4v\xE4 ei vastaa",
+    via: "Takana",
+    via_helper: "Yhdysk\xE4yt\xE4v\xE4, jonka takana t\xE4m\xE4 tai ryhm\xE4n laitteet ovat",
+    entity: "Entiteetti",
+    entity_helper: "Yhdysk\xE4yt\xE4v\xE4n laite. Useampi tekee siit\xE4 meshin, ja ne lis\xE4t\xE4\xE4n solmuiksi.",
+    icon: "Kuvake",
+    label: "Teksti",
+    label_helper: "Teksti kuvakkeen vieress\xE4, joka levent\xE4\xE4 laattaa",
+    nodes: "Meshin solmut",
+    nodes_helper: "Yhdysk\xE4yt\xE4v\xE4 vastaa, kun yksikin niist\xE4 vastaa",
+    group_name: "Nimi",
+    devices: "Laitteet",
+    device_name: "Nimi",
+    device_name_helper: "N\xE4kyy laattaa napautettaessa entiteetin nimen sijaan",
+    device_via: "Takana",
+    device_via_helper: "Ryhm\xE4n yhdysk\xE4yt\xE4v\xE4n sijaan",
+    row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
+    row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin",
+    row_step_full: "Kokonaisiin riveihin",
+    row_step_half: "Puolikkaisiin riveihin",
+    scroll_indicator: "Vieritys",
+    scroll_indicator_helper: "N\xE4kyy, kun kortin korkeus on rajattu eik\xE4 koko sis\xE4lt\xF6 mahdu siihen",
+    scroll_indicator_both: "H\xE4ivytetty reuna ja vierityspalkki",
+    scroll_indicator_fade: "H\xE4ivytetty reuna",
+    scroll_indicator_scrollbar: "Vierityspalkki"
+  }
+};
+
+// src/localize/localize.ts
+var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
+var LANGUAGES = Object.fromEntries(
+  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
+);
+var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
+function translate(language, key) {
+  for (const code of languageCodes(language)) {
+    const text = read(LANGUAGES[code], key);
+    if (text !== void 0) {
+      return text;
+    }
+  }
+  return read(LANGUAGES.en, key) ?? key;
+}
+function languageCodes(language) {
+  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
+  const base = tag.split("-")[0];
+  return tag === base ? [base] : [tag, base];
+}
+function read(table, key) {
+  let value = table;
+  for (const part of key.split(".")) {
+    if (value === null || typeof value !== "object") {
+      return void 0;
+    }
+    value = value[part];
+  }
+  return typeof value === "string" ? value : void 0;
+}
+function browserLanguage() {
+  return document.documentElement.lang || navigator.language || "en";
+}
+
+// src/network.ts
+var DEFAULT_ICON = "mdi:lan";
+function nodesOf(gateway) {
+  const own = gateway.entity ? [{ entity: gateway.entity, icon: gateway.icon, label: gateway.label }] : [];
+  return [...own, ...gateway.nodes ?? []];
+}
+function faultOf(config) {
+  const gateways = config.gateways ?? [];
+  const ids = /* @__PURE__ */ new Set();
+  for (const gateway of gateways) {
+    if (ids.has(gateway.id)) return { key: "common.duplicate_gateway", values: { id: gateway.id } };
+    ids.add(gateway.id);
+  }
+  const vias = [
+    ...gateways.map((gateway) => gateway.via),
+    ...(config.groups ?? []).flatMap((group) => [group.via, ...(group.devices ?? []).map((device) => device.via)])
+  ];
+  const unknown = vias.find((via) => via !== void 0 && !ids.has(via));
+  if (unknown !== void 0) return { key: "common.unknown_via", values: { via: unknown } };
+  const byId = new Map(gateways.map((gateway) => [gateway.id, gateway]));
+  for (const gateway of gateways) {
+    const seen = /* @__PURE__ */ new Set();
+    for (let at = gateway; at?.via !== void 0; at = byId.get(at.via)) {
+      if (seen.has(at.id)) return { key: "common.via_loop", values: { id: gateway.id } };
+      seen.add(at.id);
+    }
+  }
+  return void 0;
+}
+function ownStatus(entityId, state) {
+  if (!state || state.state === "unavailable") return "down";
+  if (state.state === "unknown") return "unknown";
+  const domain = entityId.split(".")[0];
+  if (domain === "binary_sensor" && state.state === "off") return "down";
+  if (domain === "device_tracker" && state.state === "not_home") return "down";
+  return "up";
+}
+function entityName(hass, entityId) {
+  const state = hass.states[entityId];
+  const name = state && (hass.formatEntityName?.(state, [{ type: "device" }]) || hass.formatEntityName?.(state, [{ type: "device" }, { type: "entity" }])) || state?.attributes.friendly_name;
+  return typeof name === "string" && name ? name : entityId;
+}
+function networkOf(hass, config) {
+  const gateways = config.gateways ?? [];
+  const byId = new Map(gateways.map((gateway) => [gateway.id, gateway]));
+  const answering = /* @__PURE__ */ new Map();
+  const answers = (gateway) => {
+    if (!answering.has(gateway.id)) {
+      const nodes = nodesOf(gateway);
+      answering.set(gateway.id, !nodes.length || nodes.some((node) => ownStatus(node.entity, hass.states[node.entity]) !== "down"));
+    }
+    return answering.get(gateway.id);
+  };
+  const open = (id) => {
+    const gateway = id === void 0 ? void 0 : byId.get(id);
+    return !gateway || answers(gateway) && open(gateway.via);
+  };
+  const name = (gateway) => {
+    const nodes = nodesOf(gateway);
+    return gateway.name || (nodes.length === 1 ? nodes[0].name || entityName(hass, nodes[0].entity) : gateway.id);
+  };
+  const device = (key, config2, via) => {
+    const state = hass.states[config2.entity];
+    const since = state ? Date.parse(state.last_changed) : NaN;
+    const icon = config2.icon || (typeof state?.attributes.icon === "string" ? state.attributes.icon : DEFAULT_ICON);
+    const gateway = via === void 0 ? void 0 : byId.get(via);
+    return {
+      key,
+      entity: config2.entity,
+      icon,
+      ...config2.label ? { label: config2.label } : {},
+      name: config2.name || entityName(hass, config2.entity),
+      status: open(via) ? ownStatus(config2.entity, state) : "unknown",
+      ...Number.isFinite(since) ? { since } : {},
+      ...gateway ? { behind: name(gateway) } : {}
+    };
+  };
+  const gatewayViews = gateways.map((gateway, index) => {
+    const nodes = nodesOf(gateway);
+    return {
+      id: gateway.id,
+      name: name(gateway),
+      nodes: nodes.map((node, n5) => device(`g${index}.${n5}`, node, gateway.via)),
+      mesh: nodes.length > 1,
+      chained: gateway.via !== void 0 && gateway.via === gateways.slice(0, index).reverse().find((before) => nodesOf(before).length)?.id
+    };
+  });
+  const groups = (config.groups ?? []).map((group, index) => ({
+    ...group.name ? { name: group.name } : {},
+    devices: (group.devices ?? []).map((entry, n5) => device(`d${index}.${n5}`, entry, entry.via ?? group.via))
+  }));
+  return {
+    gateways: gatewayViews,
+    groups,
+    devices: [...gatewayViews.flatMap((gateway) => gateway.nodes), ...groups.flatMap((group) => group.devices)],
+    cutOff: gatewayViews.filter((_2, index) => open(gateways[index].via) && !answers(gateways[index]))
+  };
+}
+function watchedOf(config) {
+  return [
+    ...(config.gateways ?? []).flatMap((gateway) => nodesOf(gateway).map((node) => node.entity)),
+    ...(config.groups ?? []).flatMap((group) => (group.devices ?? []).map((device) => device.entity))
+  ];
+}
+
+// src/height.ts
+var HEIGHT_MODES = ["auto", "fixed", "max"];
+var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
+function validHeight(config) {
+  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
+}
+function heightMode(config) {
+  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
+}
+var ROW_HEIGHT = 56;
+var ROW_GAP = 8;
+function heightStyle(config, layout, minimum = 0) {
+  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+  if (layout === "grid" && typeof rows === "number") {
+    return "height: 100%";
+  }
+  const mode = heightMode(config);
+  if (mode === "fixed" && config.height) {
+    return `height: ${Math.max(config.height, minimum)}px`;
+  }
+  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
+}
+function gridMinRows(minimum) {
+  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
+}
+function heightCardSize(config, content, minimum = 0) {
+  const mode = heightMode(config);
+  if (mode === "fixed" && config.height) {
+    return Math.max(1, Math.round(Math.max(config.height, minimum) / 50));
+  }
+  return mode === "max" && config.max_height ? Math.max(1, Math.min(content, Math.round(Math.max(config.max_height, minimum) / 50))) : content;
+}
+
+// src/rows.ts
+var ROW_STEPS = ["full", "half"];
+var ROW_PX = 64;
+var ROW_GAP_PX = 8;
+function validRowStep(config) {
+  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
+}
+var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
+var SLACK_PX = 0.01;
+function drawnScale(card) {
+  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
+  const drawn = card.getBoundingClientRect().width;
+  return layout > 0 && drawn > 0 ? drawn / layout : 1;
+}
+function filledHeight(content, config, limit = Infinity) {
+  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
+}
+function spareRoom(filled, content) {
+  return Math.max(0, Math.floor(filled - content + SLACK_PX));
+}
+function fillLimit(config, layout, minimum = 0) {
+  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+  if (layout !== "grid" || typeof rows === "number") {
+    return 0;
+  }
+  const mode = heightMode(config);
+  if (mode === "fixed" && config.height) {
+    return 0;
+  }
+  if (mode !== "max" || !config.max_height) {
+    return Infinity;
+  }
+  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
+  return Math.max(down, filledHeight(minimum, config));
+}
+function filledStyle(config, layout, minimum, filled) {
+  const limit = fillLimit(config, layout, minimum);
+  if (!limit) {
+    return heightStyle(config, layout, minimum);
+  }
+  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
+}
+function rowStepSchema(config, text) {
+  if (heightMode(config) === "fixed" && config.height) {
+    return [];
+  }
+  return [
+    {
+      name: "row_step",
+      selector: {
+        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
+      }
+    }
+  ];
+}
+function rowStepData(config) {
+  return { ...config, row_step: config.row_step ?? "full" };
+}
+function tidyRowStep(config) {
+  const tidied = { ...config };
+  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
+    delete tidied.row_step;
+  }
+  return tidied;
+}
+
+// src/editor.ts
+var TYPING_MS = 350;
+function viaSelector(gateways, except) {
+  const ids = gateways.map((gateway) => gateway.id).filter((id) => id && id !== except);
+  return { select: { mode: "dropdown", options: [{ value: "", label: "\u2013" }, ...ids.map((id) => ({ value: id, label: id }))] } };
+}
+function deviceFields(text, via) {
+  return {
+    entity: { label: text("editor.entity"), required: true, selector: { entity: {} } },
+    icon: { label: text("editor.icon"), selector: { icon: {} } },
+    label: { label: text("editor.label"), description: text("editor.label_helper"), selector: { text: {} } },
+    name: { label: text("editor.device_name"), description: text("editor.device_name_helper"), selector: { text: {} } },
+    ...via ? { via: { label: text("editor.device_via"), description: text("editor.device_via_helper"), selector: via } } : {}
+  };
+}
+function gatewaySchema(gateways, index, text) {
+  return [
+    { name: "id", required: true, selector: { text: {} } },
+    { name: "name", selector: { text: {} } },
+    { name: "via", selector: viaSelector(gateways, gateways[index]?.id) },
+    { name: "entity", selector: { entity: {} } },
+    { name: "icon", selector: { icon: {} } },
+    { name: "label", selector: { text: {} } },
+    { name: "nodes", selector: { object: { multiple: true, label_field: "entity", fields: deviceFields(text) } } }
+  ];
+}
+function groupSchema(gateways, text) {
+  const via = viaSelector(gateways);
+  return [
+    { name: "group_name", selector: { text: {} } },
+    { name: "via", selector: via },
+    { name: "devices", selector: { object: { multiple: true, label_field: "entity", fields: deviceFields(text, via) } } }
+  ];
+}
+var TOP_SCHEMA = [{ name: "title", selector: { text: {} } }];
+var empty = (value) => value === void 0 || value === null || String(value).trim() === "" || Array.isArray(value) && value.length === 0;
+function tidy(value) {
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => !empty(field)));
+}
+function tidyGateway(gateway) {
+  const { id, nodes, ...rest } = tidy(gateway);
+  const kept = (nodes ?? []).map(tidy).filter((node) => Object.keys(node).length > 0);
+  return { id: id ?? "", ...rest, ...kept.length ? { nodes: kept } : {} };
+}
+function tidyGroup(group) {
+  const { devices, ...rest } = tidy(group);
+  const kept = (devices ?? []).map(tidy).filter((device) => Object.keys(device).length > 0);
+  return { ...rest, ...kept.length ? { devices: kept } : {} };
+}
+function renameGateway(config, index, from, to) {
+  const gateways = config.gateways ?? [];
+  if (!from || !to || from === to || gateways.some((gateway, i5) => i5 !== index && gateway.id === from)) return config;
+  const follow = (item) => item.via === from ? { ...item, via: to } : item;
+  return {
+    ...config,
+    gateways: gateways.map(follow),
+    ...config.groups ? {
+      groups: config.groups.map((group) => ({
+        ...follow(group),
+        ...group.devices ? { devices: group.devices.map(follow) } : {}
+      }))
+    } : {}
+  };
+}
+function dropVia(config, id) {
+  const drop = (item) => {
+    if (item.via !== id) return item;
+    const rest = { ...item };
+    delete rest.via;
+    return rest;
+  };
+  return {
+    ...config,
+    ...config.gateways ? { gateways: config.gateways.map(drop) } : {},
+    ...config.groups ? { groups: config.groups.map((group) => ({ ...drop(group), ...group.devices ? { devices: group.devices.map(drop) } : {} })) } : {}
+  };
+}
+function typedOnly(after, before, texts) {
+  const a3 = after ?? {};
+  const b3 = before ?? {};
+  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
+  return changed.length > 0 && changed.every((key) => texts.includes(key));
+}
+function freeId(gateways, base) {
+  const taken = new Set(gateways.map((gateway) => gateway.id));
+  let number = gateways.length + 1;
+  while (taken.has(`${base}${number}`)) number += 1;
+  return `${base}${number}`;
+}
+var NetworkDevicesCardEditor = class extends i4 {
+  constructor() {
+    super();
+    this.config = { type: "custom:network-devices-card" };
+    /** Each gateway's last id that wasn't empty, so what is behind it follows it through an id typed over from scratch. */
+    this.gatewayIds = /* @__PURE__ */ new Map();
+    this.addEventListener("focusout", () => {
+      if (this.pending !== void 0) this.send();
+    });
+  }
+  setConfig(config) {
+    this.config = { ...config };
+  }
+  render() {
+    if (!this.hass) return A;
+    const form = (schema) => b2`<ha-form
+                .hass=${this.hass}
+                .data=${scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR)}
+                .schema=${schema}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => this.helper(entry.name)}
+                @value-changed=${this.valueChanged}
+            ></ha-form>`;
+    return b2`${form(TOP_SCHEMA)} ${this.list("gateway")} ${this.list("group")}
+        ${form([...rowStepSchema(this.config, (key) => this.text(key)), ...scrollIndicatorSchema((key) => this.text(key))])}`;
+  }
+  items(kind) {
+    return (kind === "gateway" ? this.config.gateways : this.config.groups) ?? [];
+  }
+  /** The gateways or the groups, each a row that opens its settings under it. */
+  list(kind) {
+    const items = this.items(kind);
+    const row = (item, index) => {
+      const open = this.open?.kind === kind && this.open.index === index;
+      const [icon, title, sub] = kind === "gateway" ? this.gatewayRow(item) : this.groupRow(item, index);
+      return b2`<div class="item ${open ? "open" : ""}">
+                    <button class="pick" @click=${() => this.open = open ? void 0 : { kind, index }}>
+                        <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
+                        <span class="text"><b>${title}</b>${sub ? b2`<small>${sub}</small>` : A}</span>
+                        <ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
+                    </button>
+                    <button
+                        class="act"
+                        title=${this.text("editor.move_up")}
+                        ?disabled=${index === 0}
+                        @click=${() => this.moveItem(kind, index, -1)}
+                    >
+                        <ha-icon icon="mdi:arrow-up"></ha-icon>
+                    </button>
+                    <button
+                        class="act"
+                        title=${this.text("editor.move_down")}
+                        ?disabled=${index === items.length - 1}
+                        @click=${() => this.moveItem(kind, index, 1)}
+                    >
+                        <ha-icon icon="mdi:arrow-down"></ha-icon>
+                    </button>
+                    <button class="act" title=${this.text("editor.remove")} @click=${() => this.removeItem(kind, index)}>
+                        <ha-icon icon="mdi:delete-outline"></ha-icon>
+                    </button>
+                </div>
+                ${open ? this.itemForm(kind, index) : A}`;
+    };
+    return b2`<div class="items">
+            <div class="heading">${this.text(`editor.${kind}s`)}<span>${items.length}</span></div>
+            ${items.length ? items.map(row) : b2`<div class="none">${this.text(`editor.${kind}s_none`)}</div>`}
+            <button class="add" @click=${() => this.addItem(kind)}>
+                <ha-icon icon="mdi:plus"></ha-icon>${this.text(`editor.${kind}_add`)}
+            </button>
+        </div>`;
+  }
+  gatewayRow(gateway) {
+    const nodes = nodesOf(gateway).length;
+    const parts = [
+      nodes > 1 ? this.text("editor.mesh").replace("{count}", String(nodes)) : "",
+      gateway.via ? this.text("editor.behind").replace("{name}", gateway.via) : ""
+    ];
+    return [
+      nodes > 1 ? "mdi:access-point-network" : gateway.icon || "mdi:router-network",
+      gateway.name || gateway.id || this.text("editor.gateway_new"),
+      parts.filter(Boolean).join(" \xB7 ")
+    ];
+  }
+  groupRow(group, index) {
+    const count = (group.devices ?? []).length;
+    const parts = [
+      this.text(count === 1 ? "editor.devices_one" : "editor.devices_other").replace("{count}", String(count)),
+      group.via ? this.text("editor.behind").replace("{name}", group.via) : ""
+    ];
+    return [
+      "mdi:folder-network-outline",
+      group.name || this.text("editor.group_unnamed").replace("{number}", String(index + 1)),
+      parts.filter(Boolean).join(" \xB7 ")
+    ];
+  }
+  itemForm(kind, index) {
+    const gateways = this.config.gateways ?? [];
+    const text = (key) => this.text(key);
+    const data = kind === "gateway" ? { via: "", ...gateways[index] } : (({ name, ...rest }) => ({ via: "", group_name: name, ...rest }))(this.config.groups[index]);
+    return b2`<div class="item-form">
+            <ha-form
+                .hass=${this.hass}
+                .data=${data}
+                .schema=${kind === "gateway" ? gatewaySchema(gateways, index, text) : groupSchema(gateways, text)}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => this.helper(entry.name)}
+                @value-changed=${(event) => kind === "gateway" ? this.setGateway(index, event.detail.value) : this.setGroup(index, event.detail.value)}
+            ></ha-form>
+        </div>`;
+  }
+  /** Writes a gateway's settings. One whose id changes takes everything behind it along, as they name it. */
+  setGateway(index, value) {
+    const gateways = [...this.config.gateways ?? []];
+    const before = gateways[index]?.id;
+    if (before) this.gatewayIds.set(index, before);
+    const after = tidyGateway(value);
+    gateways[index] = after;
+    this.commit(
+      renameGateway({ ...this.config, gateways }, index, this.gatewayIds.get(index), after.id),
+      typedOnly(gateways[index], this.config.gateways?.[index], ["id", "name", "label"])
+    );
+  }
+  setGroup(index, value) {
+    const { group_name: name, ...rest } = value;
+    const groups = [...this.config.groups ?? []];
+    groups[index] = tidyGroup({ name, ...rest });
+    this.commit({ ...this.config, groups }, typedOnly(groups[index], this.config.groups?.[index], ["name"]));
+  }
+  moveItem(kind, index, by) {
+    const items = [...this.items(kind)];
+    const target = index + by;
+    if (target < 0 || target >= items.length) return;
+    [items[index], items[target]] = [items[target], items[index]];
+    this.gatewayIds.clear();
+    if (this.open?.kind === kind && this.open.index === index) this.open = { kind, index: target };
+    else if (this.open?.kind === kind && this.open.index === target) this.open = { kind, index };
+    this.commit({ ...this.config, [`${kind}s`]: items });
+  }
+  removeItem(kind, index) {
+    const items = this.items(kind).filter((_2, i5) => i5 !== index);
+    this.gatewayIds.clear();
+    if (this.open?.kind === kind) {
+      if (this.open.index === index) this.open = void 0;
+      else if (this.open.index > index) this.open = { kind, index: this.open.index - 1 };
+    }
+    const config = { ...this.config, [`${kind}s`]: items };
+    const id = kind === "gateway" ? this.items(kind)[index].id : void 0;
+    this.commit(id !== void 0 && !items.some((item) => item.id === id) ? dropVia(config, id) : config);
+  }
+  addItem(kind) {
+    const items = [...this.items(kind), kind === "gateway" ? { id: freeId(this.config.gateways ?? [], "gateway") } : {}];
+    this.open = { kind, index: items.length - 1 };
+    this.commit({ ...this.config, [`${kind}s`]: items });
+  }
+  valueChanged(event) {
+    const value = { ...event.detail.value, gateways: this.config.gateways, groups: this.config.groups };
+    this.commit(value, typedOnly(value, this.config, ["title"]));
+  }
+  /** Tidies a configuration and hands it to Home Assistant. */
+  commit(value, typed = false) {
+    const config = tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
+    if (config.title == null) delete config.title;
+    if (!config.gateways?.length) delete config.gateways;
+    if (!config.groups?.length) delete config.groups;
+    this.config = config;
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.send(), TYPING_MS);
+    else this.send();
+  }
+  send() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
+  }
+  text(key) {
+    return translate(this.language(), key);
+  }
+  helper(name) {
+    const key = `editor.${name}_helper`;
+    const helper = translate(this.language(), key);
+    return helper === key ? void 0 : helper;
+  }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
+};
+NetworkDevicesCardEditor.styles = i`
+        .items {
+            margin: 16px 0;
+        }
+        .heading {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 500;
+            margin-bottom: 6px;
+        }
+        .heading span,
+        .none {
+            color: var(--secondary-text-color);
+            font-weight: 400;
+        }
+        .item {
+            display: flex;
+            align-items: center;
+            border-radius: 8px;
+        }
+        .item.open {
+            background: var(--secondary-background-color);
+            border-radius: 8px 8px 0 0;
+        }
+        button {
+            font: inherit;
+            color: inherit;
+            background: none;
+            border: 0;
+            cursor: pointer;
+        }
+        button:disabled {
+            cursor: default;
+            opacity: 0.35;
+        }
+        .pick {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px;
+            text-align: left;
+            border-radius: 8px;
+        }
+        .item:not(.open) .pick:hover {
+            background: var(--secondary-background-color);
+        }
+        .icon {
+            flex: none;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--secondary-background-color);
+            color: var(--state-icon-color);
+            --mdc-icon-size: 18px;
+            line-height: 0;
+        }
+        .text {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+        .text b {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .text small {
+            color: var(--secondary-text-color);
+            font-size: 12px;
+        }
+        .chev,
+        .act {
+            color: var(--secondary-text-color);
+        }
+        .act {
+            flex: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            --mdc-icon-size: 20px;
+        }
+        .act:not(:disabled):hover {
+            background: var(--secondary-background-color);
+            color: var(--primary-text-color);
+        }
+        .item-form {
+            background: var(--secondary-background-color);
+            border-radius: 0 0 8px 8px;
+            padding: 4px 12px 12px;
+            margin-bottom: 6px;
+        }
+        .add {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            color: var(--primary-color);
+            border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+            --mdc-icon-size: 18px;
+        }
+    `;
+__decorateClass([
+  n4({ attribute: false })
+], NetworkDevicesCardEditor.prototype, "hass", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCardEditor.prototype, "config", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCardEditor.prototype, "open", 2);
+NetworkDevicesCardEditor = __decorateClass([
+  t3("network-devices-card-editor")
+], NetworkDevicesCardEditor);
+
+// src/network-devices-card.ts
+console.info(
+  `%c  NETWORK-DEVICES-CARD 
+%c  ${CARD_VERSION}    `,
+  "color: orange; font-weight: bold; background: black",
+  "color: white; font-weight: bold; background: dimgray"
+);
+var registry = window;
+registry.customCards = registry.customCards ?? [];
+registry.customCards.push({
+  type: "network-devices-card",
+  name: translate(browserLanguage(), "common.name"),
+  description: translate(browserLanguage(), "common.description"),
+  documentationURL: "https://github.com/jesmak/network-devices-card",
+  preview: true
+});
+var MINIMUM_PX = 26 + 46 + 10 + 21 + 4 + 38;
+var px = (value) => parseFloat(value) || 0;
+var CARD_PARTS = [".hd", ".box", ".list", ".empty"].map((part) => `:scope > ${part}`).join(", ");
+function wellFormed(config) {
+  const text = (value) => value === void 0 || typeof value === "string";
+  const device = (value, via) => {
+    const entry = value;
+    return Boolean(entry) && typeof entry === "object" && typeof entry.entity === "string" && text(entry.icon) && text(entry.label) && text(entry.name) && (via ? text(entry.via) : entry.via === void 0);
+  };
+  const list = (value, each) => value === void 0 || Array.isArray(value) && value.every(each);
+  return Boolean(config) && text(config.title) && list(
+    config.gateways,
+    (gateway) => Boolean(gateway) && typeof gateway === "object" && typeof gateway.id === "string" && ["name", "entity", "icon", "label", "via"].every((key) => text(gateway[key])) && list(gateway.nodes, (node) => device(node, false))
+  ) && list(
+    config.groups,
+    (group) => Boolean(group) && typeof group === "object" && text(group.name) && text(group.via) && list(group.devices, (entry) => device(entry, true))
+  );
+}
+var NetworkDevicesCard = class extends i4 {
+  constructor() {
+    super();
+    this.filled = 0;
+    this.share = 0;
+    this.lines = 0;
+    this.tileLines = 0;
+    this.network = { gateways: [], groups: [], devices: [], cutOff: [] };
+    this.watched = [];
+    this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
+    new ScrollFade(
+      this,
+      () => this.heightStyle() ? this.renderRoot.querySelectorAll(".list") : [],
+      () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
+    );
+  }
+  static getConfigElement() {
+    return document.createElement("network-devices-card-editor");
+  }
+  /** A group of the first few connectivity sensors, so the card shows something from the card picker. */
+  static getStubConfig(hass) {
+    const entities = Object.values(hass?.states ?? {}).filter((state) => state?.entity_id.startsWith("binary_sensor.") && state.attributes.device_class === "connectivity").slice(0, 6).map((state) => ({ entity: state.entity_id }));
+    return entities.length ? { groups: [{ devices: entities }] } : {};
+  }
+  setConfig(config) {
+    if (!wellFormed(config)) throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+    const fault = faultOf(config);
+    if (fault) throw new Error(this.format(translate(browserLanguage(), fault.key), fault.values ?? {}));
+    if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
+    if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
+    if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+    this.config = { ...config };
+    this.watched = watchedOf(this.config);
+  }
+  getCardSize() {
+    const lines = (this.config?.gateways?.length ? 1 : 0) + (this.config?.groups ?? []).length;
+    return heightCardSize(this.config ?? {}, 1 + lines, MINIMUM_PX);
+  }
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: "auto", min_rows: gridMinRows(MINIMUM_PX) };
+  }
+  connectedCallback() {
+    super.connectedCallback();
+    this.timer = window.setInterval(() => this.requestUpdate(), 6e4);
+    this.requestUpdate();
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.clearInterval(this.timer);
+    this.resizes?.disconnect();
+    cancelAnimationFrame(this.frame ?? 0);
+  }
+  shouldUpdate(changed) {
+    if (changed.size > 1 || !changed.has("hass")) return true;
+    const old = changed.get("hass");
+    if (!old || !this.hass || old.locale !== this.hass.locale) return true;
+    return this.watched.some((entity) => old.states[entity] !== this.hass.states[entity]);
+  }
+  willUpdate() {
+    if (this.hass && this.config) this.network = networkOf(this.hass, this.config);
+  }
+  updated() {
+    const card = this.renderRoot.querySelector("ha-card");
+    if (card) this.resizes?.observe(card);
+    this.measureSoon();
+  }
+  measureSoon() {
+    cancelAnimationFrame(this.frame ?? 0);
+    this.frame = requestAnimationFrame(() => {
+      this.countLines();
+      this.fillRows();
+    });
+  }
+  /** The lines the tiles wrap to, every group's together. */
+  countLines() {
+    this.tileLines = [...this.renderRoot.querySelectorAll(".tiles")].reduce(
+      (sum, tiles) => sum + new Set([...tiles.children].map((tile) => tile.offsetTop)).size,
+      0
+    );
+  }
+  /**
+   * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
+   * with `row_step: half`, up to the limit of a card that grows up to one. Then every line of tiles grows by the same
+   * amount to fill them, so the room left over never gathers into one gap. A card held to a height grows its lines the
+   * same way to fill it, and scrolls when its tiles need more.
+   */
+  fillRows() {
+    const card = this.renderRoot.querySelector("ha-card");
+    if (!card || !card.clientWidth) return;
+    const scale = drawnScale(card);
+    const limit = fillLimit(this.config ?? {}, this.layout, MINIMUM_PX);
+    const held = !limit && Boolean(this.heightStyle());
+    if (!limit && !held) {
+      if (this.filled) this.filled = 0;
+      if (this.share) this.share = 0;
+      return;
+    }
+    const style = getComputedStyle(card);
+    let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
+    const parts = [...card.querySelectorAll(CARD_PARTS)];
+    for (const part of parts) {
+      const partStyle = getComputedStyle(part);
+      const inner = part.classList.contains("list") ? part.firstElementChild : part;
+      content += px(partStyle.marginTop) + (inner?.getBoundingClientRect().height ?? 0) / scale + px(partStyle.marginBottom);
+    }
+    content += Math.max(0, parts.length - 1) * px(style.rowGap);
+    content -= this.share * this.lines;
+    const lines = this.tileLines;
+    const filled = held ? 0 : filledHeight(content, this.config ?? {}, limit);
+    const spare = spareRoom(held ? card.getBoundingClientRect().height / scale : filled, content);
+    const share = lines ? spare / lines : 0;
+    if (filled !== this.filled) this.filled = filled;
+    if (share !== this.share) this.share = share;
+    if (lines !== this.lines) this.lines = lines;
+  }
+  heightStyle() {
+    return heightStyle(this.config ?? {}, this.layout, MINIMUM_PX);
+  }
+  cardStyle() {
+    const style = filledStyle(this.config ?? {}, this.layout, MINIMUM_PX, this.filled);
+    return [style, this.share ? `--ndc-line-share: ${this.share}px` : ""].filter(Boolean).join("; ");
+  }
+  render() {
+    if (!this.config || !this.hass) return A;
+    const { gateways, groups, devices } = this.network;
+    const held = Boolean(this.heightStyle());
+    return b2`<ha-card class=${held ? "held" : ""} style=${this.cardStyle()}>
+            ${this.header()} ${this.box()}
+            ${devices.length ? b2`<div class="list">
+                          <div class="list-body">
+                              ${this.gatewayLine(gateways.filter((gateway) => gateway.nodes.length))}
+                              ${groups.map((group) => this.groupLine(group))}
+                          </div>
+                      </div>` : b2`<div class="empty">${this.text("common.no_devices")}</div>`}
+        </ha-card>`;
+  }
+  /** The title, and in a few words whether everything answers. */
+  header() {
+    const { devices, cutOff } = this.network;
+    const down = devices.filter((device) => device.status === "down").length;
+    const unknown = devices.filter((device) => device.status === "unknown").length;
+    const values = { count: devices.length, down, unknown };
+    const [summary, level] = cutOff.length ? [this.format(this.text("card.cut_off"), { names: cutOff.map((gateway) => gateway.name).join(", ") }), "down"] : down ? [this.format(this.text("card.summary_down"), values), "down"] : unknown ? [this.format(this.text("card.summary_unknown"), values), "unknown"] : [this.count("card.summary_up", devices.length), "up"];
+    const title = this.config.title ?? this.text("common.title");
+    return b2`<div class="hd">
+            <ha-icon class="hd-icon ${level}" icon=${level === "down" ? "mdi:lan-disconnect" : "mdi:check-network-outline"}></ha-icon>
+            ${title ? b2`<div class="hd-title" title=${title}>${title}</div>` : A}
+            ${devices.length ? b2`<div class="hd-summary ${level}" title=${summary}>${summary}</div>` : A}
+        </div>`;
+  }
+  /** The device tapped, or else the devices that don't answer and for how long, and how many can't be known. */
+  box() {
+    const { devices } = this.network;
+    const chosen = devices.find((device) => device.key === this.selected);
+    if (chosen) {
+      return b2`<div class="box">
+                <div class="box-line">
+                    <button class="box-name" @click=${() => this.moreInfo(chosen.entity)}>${chosen.name}</button> ·
+                    <span class=${chosen.status}>${this.statusText(chosen)}</span>
+                </div>
+                ${chosen.behind ? b2`<div class="box-sub">${this.format(this.text("card.behind"), { name: chosen.behind })}</div>` : A}
+            </div>`;
+    }
+    const down = devices.filter((device) => device.status === "down");
+    const unknown = devices.filter((device) => device.status === "unknown").length;
+    if (!down.length && !unknown) return A;
+    return b2`<div class="box">
+            ${down.map(
+      (device) => b2`<div class="box-line" title=${`${device.name} \xB7 ${this.statusText(device)}`}>
+                        <button class="box-name down" @click=${() => this.moreInfo(device.entity)}>${device.name}</button>
+                        ${this.statusText(device)}
+                    </div>`
+    )}
+            ${unknown ? b2`<div class="box-sub">${this.count("card.unknown", unknown)}</div>` : A}
+        </div>`;
+  }
+  statusText(device) {
+    if (device.status === "up") return this.text("card.up");
+    if (device.status === "unknown") return this.text("card.state_unknown");
+    return device.since === void 0 ? this.text("card.down") : this.format(this.text("card.down_for"), { time: this.duration(Date.now() - device.since) });
+  }
+  /** The gateways in their order, a mesh framed with its name, and an arrow where one sits behind the one before it. */
+  gatewayLine(gateways) {
+    if (!gateways.length) return A;
+    const cutOff = new Set(this.network.cutOff);
+    return b2`<div class="line">
+            <div class="line-head"><span>${this.text("card.connections")}</span></div>
+            <div class="tiles">
+                ${gateways.map((gateway) => {
+      const own = gateway.mesh ? b2`<span class="mesh ${cutOff.has(gateway) ? "down" : ""}">
+                              <span class="mesh-name">${gateway.name}</span>${gateway.nodes.map((node) => this.tile(node))}
+                          </span>` : gateway.nodes.map((node) => this.tile(node));
+      return gateway.chained ? b2`<span class="hop"><ha-icon class="arrow" icon="mdi:chevron-right"></ha-icon>${own}</span>` : own;
+    })}
+            </div>
+        </div>`;
+  }
+  groupLine(group) {
+    if (!group.devices.length) return A;
+    const down = group.devices.filter((device) => device.status === "down").length;
+    return b2`<div class="line">
+            ${group.name ? b2`<div class="line-head">
+                          <span class="line-name" title=${group.name}>${group.name}</span>
+                          ${down ? b2`<span class="down">${this.count("card.group_down", down)}</span>` : A}
+                      </div>` : A}
+            <div class="tiles">${group.devices.map((device) => this.tile(device))}</div>
+        </div>`;
+  }
+  tile(device) {
+    const chosen = device.key === this.selected;
+    return b2`<button
+            class="tile ${device.status} ${chosen ? "chosen" : ""}"
+            title=${device.name}
+            aria-label=${`${device.name}, ${this.statusText(device)}`}
+            aria-pressed=${chosen ? "true" : "false"}
+            @click=${() => this.selected = chosen ? void 0 : device.key}
+        >
+            <ha-icon icon=${device.icon}></ha-icon>${device.label ? b2`<span class="label">${device.label}</span>` : A}
+        </button>`;
+  }
+  duration(ms) {
+    const minutes = Math.max(0, Math.floor(ms / 6e4));
+    if (minutes < 60) return this.format(this.text("card.minutes"), { minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return this.format(this.text("card.hours"), { hours, minutes: minutes % 60 });
+    return this.format(this.text("card.days"), { days: Math.floor(hours / 24), hours: hours % 24 });
+  }
+  moreInfo(entityId) {
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
+  text(key) {
+    return translate(this.language(), key);
+  }
+  /** A text with a count, from its `_one` form for one and its `_other` form for any other number. */
+  count(key, count) {
+    return this.format(this.text(`${key}_${count === 1 ? "one" : "other"}`), { count });
+  }
+  format(text, values) {
+    return Object.entries(values).reduce((result, [name, value]) => result.replaceAll(`{${name}}`, String(value)), text);
+  }
+  static get styles() {
+    return [
+      fadeStyles,
+      i`
+                :host {
+                    --ndc-up: var(--success-color, #43a047);
+                    --ndc-down: var(--error-color, #db4437);
+                    --ndc-unknown: var(--secondary-text-color);
+                    /* What each line of tiles grows by to fill the card's rows, above and below it. */
+                    --ndc-line-share: 0px;
+                }
+                ha-card {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                    padding: 12px;
+                    box-sizing: border-box;
+                    transition: none;
+                    container-type: inline-size;
+                    justify-content: space-between;
+                }
+                ha-card.held .list {
+                    flex: 1 1 0;
+                    min-height: 0;
+                    overflow-y: auto;
+                    scrollbar-width: thin;
+                    scrollbar-gutter: stable;
+                }
+                ha-card.held .list-body {
+                    padding-right: 6px;
+                }
+                .list-body {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                }
+                button {
+                    font: inherit;
+                    color: inherit;
+                    background: none;
+                    border: 0;
+                    padding: 0;
+                    cursor: pointer;
+                    text-align: inherit;
+                }
+                /* The summary goes under the title when the two don't fit side by side. */
+                .hd {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 2px 8px;
+                    min-width: 0;
+                }
+                .hd-icon {
+                    flex: none;
+                    --mdc-icon-size: 20px;
+                    line-height: 0;
+                }
+                .hd-title {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    max-width: calc(100% - 28px);
+                    font-size: 16px;
+                    font-weight: 500;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .hd-summary {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                    max-width: 100%;
+                    margin-left: auto;
+                    font-size: 13px;
+                    color: var(--secondary-text-color);
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .up {
+                    color: var(--ndc-up);
+                }
+                .down {
+                    color: var(--ndc-down);
+                }
+                .unknown {
+                    color: var(--ndc-unknown);
+                }
+                .hd-summary.up {
+                    color: var(--secondary-text-color);
+                }
+                .empty {
+                    color: var(--secondary-text-color);
+                    text-align: center;
+                }
+                .box {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    padding: 8px 10px;
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent);
+                    font-size: 13px;
+                }
+                .box-name {
+                    font-weight: 500;
+                }
+                .box-name:hover {
+                    text-decoration: underline;
+                }
+                .box-sub {
+                    font-size: 12px;
+                    color: var(--secondary-text-color);
+                }
+                /* Held, the card keeps its texts to one line, so its height depends on its width alone. */
+                ha-card.held .box-line,
+                ha-card.held .box-sub {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .line {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                }
+                .line-head {
+                    display: flex;
+                    gap: 8px;
+                    font-size: 13px;
+                    color: var(--secondary-text-color);
+                    min-width: 0;
+                }
+                .line-name {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .line-head .down {
+                    flex: none;
+                }
+                .tiles {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .tiles > * {
+                    margin-block: calc(var(--ndc-line-share) / 2);
+                }
+                .tile {
+                    flex: none;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                    box-sizing: border-box;
+                    height: 30px;
+                    min-width: 30px;
+                    max-width: 100%;
+                    padding: 0 6px;
+                    border-radius: 9px;
+                    font-size: 13px;
+                    color: var(--ndc-up);
+                    background: color-mix(in srgb, var(--ndc-up) 12%, transparent);
+                    --mdc-icon-size: 17px;
+                }
+                .tile ha-icon {
+                    flex: none;
+                    line-height: 0;
+                }
+                .tile .label {
+                    color: var(--primary-text-color);
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .tile.down {
+                    color: var(--ndc-down);
+                    background: color-mix(in srgb, var(--ndc-down) 18%, transparent);
+                }
+                .tile.down .label {
+                    color: var(--ndc-down);
+                }
+                .tile.unknown {
+                    color: var(--ndc-unknown);
+                    background: color-mix(in srgb, var(--ndc-unknown) 12%, transparent);
+                }
+                .tile.unknown .label {
+                    color: var(--ndc-unknown);
+                }
+                .tile.chosen {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: -2px;
+                }
+                .mesh {
+                    display: inline-flex;
+                    flex-wrap: wrap;
+                    align-items: center;
+                    gap: 4px;
+                    max-width: 100%;
+                    box-sizing: border-box;
+                    padding: 3px;
+                    border-radius: 12px;
+                    border: 1px dashed color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+                }
+                .hop > .mesh {
+                    flex: 0 1 auto;
+                    min-width: 0;
+                }
+                .mesh-name {
+                    padding: 0 4px 0 6px;
+                    font-size: 11px;
+                    color: var(--secondary-text-color);
+                }
+                .mesh.down {
+                    border-color: var(--ndc-down);
+                }
+                .mesh.down .mesh-name {
+                    color: var(--ndc-down);
+                }
+                .hop {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    min-width: 0;
+                    max-width: 100%;
+                }
+                .arrow {
+                    flex: none;
+                    color: var(--secondary-text-color);
+                    --mdc-icon-size: 16px;
+                    line-height: 0;
+                }
+                button:focus-visible {
+                    outline: 2px solid var(--primary-color);
+                    outline-offset: 2px;
+                }
+            `
+    ];
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], NetworkDevicesCard.prototype, "hass", 2);
+__decorateClass([
+  n4({ attribute: false })
+], NetworkDevicesCard.prototype, "layout", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "config", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "selected", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "filled", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "share", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "lines", 2);
+NetworkDevicesCard = __decorateClass([
+  t3("network-devices-card")
+], NetworkDevicesCard);
+export {
+  NetworkDevicesCard
+};

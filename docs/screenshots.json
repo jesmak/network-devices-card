@@ -1,0 +1,387 @@
+{
+    "clock": "2026-06-14T18:00:00+03:00",
+    "states": {
+        "binary_sensor.router_ping": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "4G router",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.ap_main_ping": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Main access point",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.ap_sauna_ping": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Sauna access point",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.cam_porch_ping": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Porch camera",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.cam_shed_ping": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Shed camera",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.cam_gate_ping": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Gate camera",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.indoor_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Indoor sensor",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.outdoor_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Outdoor sensor",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.sauna_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Sauna sensor",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.meter_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Energy meter reader",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.plug_porch_cam_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Porch camera plug",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.plug_shed_cam_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Shed camera plug",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.plug_living_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Living room heater plug",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.plug_bedroom_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Bedroom heater plug",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.plug_kitchen_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Kitchen heater plug",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        },
+        "binary_sensor.plug_sauna_status": {
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Sauna heater plug",
+                "device_class": "connectivity"
+            },
+            "last_changed": "2026-06-12T09:00:00+03:00"
+        }
+    },
+    "shots": [
+        {
+            "name": "overview",
+            "width": 420,
+            "card": {
+                "type": "custom:network-devices-card",
+                "title": "Summer cottage",
+                "gateways": [
+                    {
+                        "id": "router",
+                        "entity": "binary_sensor.router_ping",
+                        "icon": "mdi:router-network",
+                        "label": "4G router"
+                    },
+                    {
+                        "id": "wifi",
+                        "name": "Cottage wifi",
+                        "via": "router",
+                        "nodes": [
+                            {
+                                "entity": "binary_sensor.ap_main_ping",
+                                "icon": "mdi:access-point",
+                                "label": "Main"
+                            },
+                            {
+                                "entity": "binary_sensor.ap_sauna_ping",
+                                "icon": "mdi:access-point",
+                                "label": "Sauna"
+                            }
+                        ]
+                    }
+                ],
+                "groups": [
+                    {
+                        "name": "Cameras",
+                        "via": "wifi",
+                        "devices": [
+                            {
+                                "entity": "binary_sensor.cam_porch_ping",
+                                "icon": "mdi:cctv",
+                                "label": "Porch"
+                            },
+                            {
+                                "entity": "binary_sensor.cam_shed_ping",
+                                "icon": "mdi:cctv",
+                                "label": "Shed"
+                            },
+                            {
+                                "entity": "binary_sensor.cam_gate_ping",
+                                "icon": "mdi:cctv",
+                                "label": "Gate"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Sensors",
+                        "via": "wifi",
+                        "devices": [
+                            {
+                                "entity": "binary_sensor.indoor_status",
+                                "icon": "mdi:home-thermometer"
+                            },
+                            {
+                                "entity": "binary_sensor.outdoor_status",
+                                "icon": "mdi:thermometer"
+                            },
+                            {
+                                "entity": "binary_sensor.sauna_status",
+                                "icon": "mdi:thermometer"
+                            },
+                            {
+                                "entity": "binary_sensor.meter_status",
+                                "icon": "mdi:meter-electric"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Plugs",
+                        "via": "wifi",
+                        "devices": [
+                            {
+                                "entity": "binary_sensor.plug_porch_cam_status",
+                                "icon": "mdi:power-socket-eu"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_shed_cam_status",
+                                "icon": "mdi:power-socket-eu"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_living_status",
+                                "icon": "mdi:radiator"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_bedroom_status",
+                                "icon": "mdi:radiator"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_kitchen_status",
+                                "icon": "mdi:radiator"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_sauna_status",
+                                "icon": "mdi:radiator"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "states": {
+                "binary_sensor.plug_kitchen_status": {
+                    "state": "off",
+                    "attributes": {
+                        "friendly_name": "Kitchen heater plug",
+                        "device_class": "connectivity"
+                    },
+                    "last_changed": "2026-06-14T17:34:00+03:00"
+                }
+            }
+        },
+        {
+            "name": "cut-off",
+            "width": 420,
+            "card": {
+                "type": "custom:network-devices-card",
+                "title": "Summer cottage",
+                "gateways": [
+                    {
+                        "id": "router",
+                        "entity": "binary_sensor.router_ping",
+                        "icon": "mdi:router-network",
+                        "label": "4G router"
+                    },
+                    {
+                        "id": "wifi",
+                        "name": "Cottage wifi",
+                        "via": "router",
+                        "nodes": [
+                            {
+                                "entity": "binary_sensor.ap_main_ping",
+                                "icon": "mdi:access-point",
+                                "label": "Main"
+                            },
+                            {
+                                "entity": "binary_sensor.ap_sauna_ping",
+                                "icon": "mdi:access-point",
+                                "label": "Sauna"
+                            }
+                        ]
+                    }
+                ],
+                "groups": [
+                    {
+                        "name": "Cameras",
+                        "via": "wifi",
+                        "devices": [
+                            {
+                                "entity": "binary_sensor.cam_porch_ping",
+                                "icon": "mdi:cctv",
+                                "label": "Porch"
+                            },
+                            {
+                                "entity": "binary_sensor.cam_shed_ping",
+                                "icon": "mdi:cctv",
+                                "label": "Shed"
+                            },
+                            {
+                                "entity": "binary_sensor.cam_gate_ping",
+                                "icon": "mdi:cctv",
+                                "label": "Gate"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Sensors",
+                        "via": "wifi",
+                        "devices": [
+                            {
+                                "entity": "binary_sensor.indoor_status",
+                                "icon": "mdi:home-thermometer"
+                            },
+                            {
+                                "entity": "binary_sensor.outdoor_status",
+                                "icon": "mdi:thermometer"
+                            },
+                            {
+                                "entity": "binary_sensor.sauna_status",
+                                "icon": "mdi:thermometer"
+                            },
+                            {
+                                "entity": "binary_sensor.meter_status",
+                                "icon": "mdi:meter-electric"
+                            }
+                        ]
+                    },
+                    {
+                        "name": "Plugs",
+                        "via": "wifi",
+                        "devices": [
+                            {
+                                "entity": "binary_sensor.plug_porch_cam_status",
+                                "icon": "mdi:power-socket-eu"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_shed_cam_status",
+                                "icon": "mdi:power-socket-eu"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_living_status",
+                                "icon": "mdi:radiator"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_bedroom_status",
+                                "icon": "mdi:radiator"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_kitchen_status",
+                                "icon": "mdi:radiator"
+                            },
+                            {
+                                "entity": "binary_sensor.plug_sauna_status",
+                                "icon": "mdi:radiator"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "states": {
+                "binary_sensor.ap_main_ping": {
+                    "state": "off",
+                    "attributes": {
+                        "friendly_name": "Main access point",
+                        "device_class": "connectivity"
+                    },
+                    "last_changed": "2026-06-14T17:20:00+03:00"
+                },
+                "binary_sensor.ap_sauna_ping": {
+                    "state": "off",
+                    "attributes": {
+                        "friendly_name": "Sauna access point",
+                        "device_class": "connectivity"
+                    },
+                    "last_changed": "2026-06-14T17:20:00+03:00"
+                },
+                "binary_sensor.cam_gate_ping": {
+                    "state": "off",
+                    "attributes": {
+                        "friendly_name": "Gate camera",
+                        "device_class": "connectivity"
+                    },
+                    "last_changed": "2026-06-14T17:20:00+03:00"
+                }
+            }
+        }
+    ]
+}
