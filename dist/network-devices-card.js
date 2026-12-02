@@ -2233,6 +2233,10 @@ var NetworkDevicesCard = class extends i4 {
                     flex: none;
                     line-height: 0;
                 }
+                /* An icon's glyph leaves 2 of its 24 units empty at its edge, so the text's side gets as much more to look even. */
+                .tile:has(.label) {
+                    padding-right: calc(6px + var(--mdc-icon-size) / 12);
+                }
                 .tile .label {
                     color: var(--primary-text-color);
                     overflow: hidden;
