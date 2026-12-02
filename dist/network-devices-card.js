@@ -1577,6 +1577,15 @@ registry.customCards.push({
 });
 var MINIMUM_PX = 26 + 46 + 10 + 21 + 4 + 38;
 var px = (value) => parseFloat(value) || 0;
+function wrappedLines(boxes) {
+  let lines = 0;
+  let bottom = -Infinity;
+  for (const { top, height } of boxes) {
+    if (top >= bottom) lines++;
+    bottom = top >= bottom ? top + height : Math.max(bottom, top + height);
+  }
+  return lines;
+}
 var CARD_PARTS = [".hd", ".box", ".list", ".empty"].map((part) => `:scope > ${part}`).join(", ");
 function wellFormed(config) {
   const text = (value) => value === void 0 || typeof value === "string";
@@ -1669,7 +1678,12 @@ var NetworkDevicesCard = class extends i4 {
   /** The lines the tiles wrap to, every group's together. */
   countLines() {
     this.tileLines = [...this.renderRoot.querySelectorAll(".tiles")].reduce(
-      (sum, tiles) => sum + new Set([...tiles.children].map((tile) => tile.offsetTop)).size,
+      (sum, tiles) => sum + wrappedLines(
+        [...tiles.children].map((tile) => ({
+          top: tile.offsetTop,
+          height: tile.offsetHeight
+        }))
+      ),
       0
     );
   }
@@ -2103,5 +2117,6 @@ NetworkDevicesCard = __decorateClass([
   t3("network-devices-card")
 ], NetworkDevicesCard);
 export {
-  NetworkDevicesCard
+  NetworkDevicesCard,
+  wrappedLines
 };

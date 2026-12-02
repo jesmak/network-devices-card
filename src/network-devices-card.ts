@@ -49,6 +49,20 @@ const MINIMUM_PX = 26 + 46 + 10 + 21 + 4 + 38;
 
 const px = (value: string) => parseFloat(value) || 0;
 
+/**
+ * The lines a wrapping row of tiles takes. Tiles of one line are centred on it, so a mesh, taller than a tile, starts
+ * higher than the tile beside it: a new line starts only below the bottom of the one before.
+ */
+export function wrappedLines(boxes: { top: number; height: number }[]): number {
+    let lines = 0;
+    let bottom = -Infinity;
+    for (const { top, height } of boxes) {
+        if (top >= bottom) lines++;
+        bottom = top >= bottom ? top + height : Math.max(bottom, top + height);
+    }
+    return lines;
+}
+
 /** The parts the card itself puts in its ha-card, one after another. */
 const CARD_PARTS = [".hd", ".box", ".list", ".empty"].map((part) => `:scope > ${part}`).join(", ");
 
@@ -196,7 +210,14 @@ export class NetworkDevicesCard extends LitElement {
     /** The lines the tiles wrap to, every group's together. */
     private countLines(): void {
         this.tileLines = [...this.renderRoot.querySelectorAll<HTMLElement>(".tiles")].reduce(
-            (sum, tiles) => sum + new Set([...tiles.children].map((tile) => (tile as HTMLElement).offsetTop)).size,
+            (sum, tiles) =>
+                sum +
+                wrappedLines(
+                    [...tiles.children].map((tile) => ({
+                        top: (tile as HTMLElement).offsetTop,
+                        height: (tile as HTMLElement).offsetHeight,
+                    })),
+                ),
             0,
         );
     }
