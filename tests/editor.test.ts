@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dropVia, freeId, renameGateway, tidyGateway, tidyGroup, tidyTop, typedOnly } from "../src/editor";
+import { dropVia, freeId, moveDevice, renameGateway, tidyGateway, tidyGroup, tidyTop, typedOnly } from "../src/editor";
 import type { NetworkDevicesCardConfig } from "../src/types";
 
 const config: NetworkDevicesCardConfig = {
@@ -61,5 +61,37 @@ describe("typedOnly", () => {
         const form = { ...kept, title: "Cabin", row_step: "full", scroll_indicator: "both" } as NetworkDevicesCardConfig;
         expect(typedOnly(tidyTop(form), kept, ["title"])).toBe(true);
         expect(typedOnly(tidyTop({ ...form, row_step: "half" }), kept, ["title"])).toBe(false);
+    });
+});
+
+describe("moveDevice", () => {
+    const config: NetworkDevicesCardConfig = {
+        type: "custom:network-devices-card",
+        groups: [
+            { name: "Cameras", via: "wifi", devices: [{ entity: "binary_sensor.gate" }, { entity: "binary_sensor.shed", via: "router" }] },
+            { name: "Plugs", devices: [{ entity: "binary_sensor.fridge" }] },
+        ],
+    };
+
+    it("puts the device at the end of the other group, its own via along", () => {
+        expect(moveDevice(config, 0, 1, 1).groups).toEqual([
+            { name: "Cameras", via: "wifi", devices: [{ entity: "binary_sensor.gate" }] },
+            { name: "Plugs", devices: [{ entity: "binary_sensor.fridge" }, { entity: "binary_sensor.shed", via: "router" }] },
+        ]);
+    });
+
+    it("leaves a group emptied of devices without the key, as written by hand", () => {
+        expect(moveDevice(config, 1, 0, 0).groups?.[1]).toEqual({ name: "Plugs" });
+    });
+
+    it("gives a group with no devices its first", () => {
+        const moved = moveDevice({ ...config, groups: [...config.groups!, { name: "Empty" }] }, 1, 0, 2);
+        expect(moved.groups?.[2]).toEqual({ name: "Empty", devices: [{ entity: "binary_sensor.fridge" }] });
+    });
+
+    it("changes nothing for its own group, a device or group that isn't there", () => {
+        expect(moveDevice(config, 0, 0, 0)).toBe(config);
+        expect(moveDevice(config, 0, 5, 1)).toBe(config);
+        expect(moveDevice(config, 0, 0, 7)).toBe(config);
     });
 });

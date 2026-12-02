@@ -820,6 +820,11 @@ var en_default = {
     device_name_helper: "Shown when the tile is tapped, instead of the entity's",
     device_via: "Behind",
     device_via_helper: "Instead of the group's gateway",
+    devices_none: "No devices yet",
+    device_add: "Add a device",
+    device_new: "New device",
+    device_group: "Group",
+    move_to_group: "Move to the chosen group",
     row_step: "Rounding in a sections view",
     row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space",
     row_step_full: "Whole rows",
@@ -905,6 +910,11 @@ var fi_default = {
     device_name_helper: "N\xE4kyy laattaa napautettaessa entiteetin nimen sijaan",
     device_via: "Takana",
     device_via_helper: "Ryhm\xE4n yhdysk\xE4yt\xE4v\xE4n sijaan",
+    devices_none: "Ei viel\xE4 laitteita",
+    device_add: "Lis\xE4\xE4 laite",
+    device_new: "Uusi laite",
+    device_group: "Ryhm\xE4",
+    move_to_group: "Siirr\xE4 valittuun ryhm\xE4\xE4n",
     row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
     row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin",
     row_step_full: "Kokonaisiin riveihin",
@@ -1161,15 +1171,24 @@ function viaSelector(gateways, except) {
   const ids = gateways.map((gateway) => gateway.id).filter((id) => id && id !== except);
   return { select: { mode: "dropdown", options: [{ value: "", label: "\u2013" }, ...ids.map((id) => ({ value: id, label: id }))] } };
 }
-function deviceFields(text, via) {
+function nodeFields(text) {
   return {
     entity: { label: text("editor.entity"), required: true, selector: { entity: {} } },
     icon: { label: text("editor.icon"), selector: { icon: {} } },
     label: { label: text("editor.label"), description: text("editor.label_helper"), selector: { text: {} } },
-    name: { label: text("editor.device_name"), description: text("editor.device_name_helper"), selector: { text: {} } },
-    ...via ? { via: { label: text("editor.device_via"), description: text("editor.device_via_helper"), selector: via } } : {}
+    name: { label: text("editor.device_name"), description: text("editor.device_name_helper"), selector: { text: {} } }
   };
 }
+function deviceSchema(gateways) {
+  return [
+    { name: "entity", required: true, selector: { entity: {} } },
+    { name: "icon", selector: { icon: {} } },
+    { name: "label", selector: { text: {} } },
+    { name: "name", selector: { text: {} } },
+    { name: "via", selector: viaSelector(gateways) }
+  ];
+}
+var DEVICE_TEXTS = { name: "device_name", via: "device_via" };
 function gatewaySchema(gateways, index, text) {
   return [
     { name: "id", required: true, selector: { text: {} } },
@@ -1178,15 +1197,13 @@ function gatewaySchema(gateways, index, text) {
     { name: "entity", selector: { entity: {} } },
     { name: "icon", selector: { icon: {} } },
     { name: "label", selector: { text: {} } },
-    { name: "nodes", selector: { object: { multiple: true, label_field: "entity", fields: deviceFields(text) } } }
+    { name: "nodes", selector: { object: { multiple: true, label_field: "entity", fields: nodeFields(text) } } }
   ];
 }
-function groupSchema(gateways, text) {
-  const via = viaSelector(gateways);
+function groupSchema(gateways) {
   return [
     { name: "group_name", selector: { text: {} } },
-    { name: "group_via", selector: via },
-    { name: "devices", selector: { object: { multiple: true, label_field: "entity", fields: deviceFields(text, via) } } }
+    { name: "group_via", selector: viaSelector(gateways) }
   ];
 }
 var TOP_SCHEMA = [{ name: "title", selector: { text: {} } }];
@@ -1232,6 +1249,23 @@ function dropVia(config, id) {
     ...config.groups ? { groups: config.groups.map((group) => ({ ...drop(group), ...group.devices ? { devices: group.devices.map(drop) } : {} })) } : {}
   };
 }
+function moveDevice(config, from, index, to) {
+  const groups = config.groups ?? [];
+  const device = groups[from]?.devices?.[index];
+  if (!device || from === to || !groups[to]) return config;
+  return {
+    ...config,
+    groups: groups.map((group, i5) => {
+      if (i5 === from) {
+        const devices = (group.devices ?? []).filter((_2, d3) => d3 !== index);
+        const rest = { ...group };
+        delete rest.devices;
+        return devices.length ? { ...rest, devices } : rest;
+      }
+      return i5 === to ? { ...group, devices: [...group.devices ?? [], device] } : group;
+    })
+  };
+}
 function tidyTop(value) {
   return tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
 }
@@ -1251,6 +1285,7 @@ var NetworkDevicesCardEditor = class extends i4 {
   constructor() {
     super();
     this.config = { type: "custom:network-devices-card" };
+    this.targets = {};
     /** Each gateway's last id that wasn't empty, so what is behind it follows it through an id typed over from scratch. */
     this.gatewayIds = /* @__PURE__ */ new Map();
     this.addEventListener("focusout", () => {
@@ -1283,7 +1318,7 @@ var NetworkDevicesCardEditor = class extends i4 {
       const open = this.open?.kind === kind && this.open.index === index;
       const [icon, title, sub] = kind === "gateway" ? this.gatewayRow(item) : this.groupRow(item, index);
       return b2`<div class="item ${open ? "open" : ""}">
-                    <button class="pick" @click=${() => this.open = open ? void 0 : { kind, index }}>
+                    <button class="pick" @click=${() => this.openItem(open ? void 0 : { kind, index })}>
                         <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
                         <span class="text"><b>${title}</b>${sub ? b2`<small>${sub}</small>` : A}</span>
                         <ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
@@ -1336,27 +1371,151 @@ var NetworkDevicesCardEditor = class extends i4 {
       this.text(count === 1 ? "editor.devices_one" : "editor.devices_other").replace("{count}", String(count)),
       group.via ? this.text("editor.behind").replace("{name}", group.via) : ""
     ];
-    return [
-      "mdi:folder-network-outline",
-      group.name || this.text("editor.group_unnamed").replace("{number}", String(index + 1)),
-      parts.filter(Boolean).join(" \xB7 ")
-    ];
+    return ["mdi:folder-network-outline", this.groupName(group, index), parts.filter(Boolean).join(" \xB7 ")];
+  }
+  groupName(group, index) {
+    return group.name || this.text("editor.group_unnamed").replace("{number}", String(index + 1));
+  }
+  /** A group's devices, each a row that opens its settings under it and ends in a choice of group to move it to. */
+  deviceList(group) {
+    const groups = this.config.groups ?? [];
+    const devices = groups[group]?.devices ?? [];
+    const row = (device, index) => {
+      const open = this.openDevice === index;
+      const target = this.targets[index] ?? group;
+      const state = device.entity ? this.hass?.states[device.entity] : void 0;
+      const icon = device.icon || state?.attributes.icon || "mdi:lan";
+      const title = device.name || device.label || (device.entity && this.hass ? entityName(this.hass, device.entity) : "");
+      return b2`<div class="device ${open ? "open" : ""}">
+                    <button class="pick" @click=${() => this.openDevice = open ? void 0 : index}>
+                        <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
+                        <span class="text"><b>${title || this.text("editor.device_new")}</b><small>${device.entity}</small></span>
+                    </button>
+                    <select
+                        aria-label=${this.text("editor.device_group")}
+                        title=${this.text("editor.device_group")}
+                        @change=${(event) => this.targets = { ...this.targets, [index]: Number(event.target.value) }}
+                    >
+                        ${groups.map((item, i5) => b2`<option value=${i5} .selected=${i5 === target}>${this.groupName(item, i5)}</option>`)}
+                    </select>
+                    <button
+                        class="act"
+                        title=${this.text("editor.move_to_group")}
+                        ?disabled=${target === group}
+                        @click=${() => this.moveDeviceTo(group, index, target)}
+                    >
+                        <ha-icon icon="mdi:folder-move-outline"></ha-icon>
+                    </button>
+                </div>
+                ${open ? this.deviceForm(group, index, devices.length) : A}`;
+    };
+    return b2`<div class="devices">
+            <div class="heading">${this.text("editor.devices")}<span>${devices.length}</span></div>
+            ${devices.length ? devices.map(row) : b2`<div class="none">${this.text("editor.devices_none")}</div>`}
+            <button class="add" @click=${() => this.addDevice(group)}>
+                <ha-icon icon="mdi:plus"></ha-icon>${this.text("editor.device_add")}
+            </button>
+        </div>`;
+  }
+  deviceForm(group, index, count) {
+    const device = this.config.groups?.[group]?.devices?.[index];
+    return b2`<div class="device-form">
+            <ha-form
+                .hass=${this.hass}
+                .data=${{ via: "", ...device }}
+                .schema=${deviceSchema(this.config.gateways ?? [])}
+                .computeLabel=${(entry) => this.text(`editor.${DEVICE_TEXTS[entry.name] ?? entry.name}`)}
+                .computeHelper=${(entry) => entry.name === "entity" ? void 0 : this.helper(DEVICE_TEXTS[entry.name] ?? entry.name)}
+                @value-changed=${(event) => this.setDevice(group, index, event.detail.value)}
+            ></ha-form>
+            <div class="tools">
+                <button
+                    class="act"
+                    title=${this.text("editor.move_up")}
+                    ?disabled=${index === 0}
+                    @click=${() => this.moveDeviceBy(group, index, -1)}
+                >
+                    <ha-icon icon="mdi:arrow-up"></ha-icon>
+                </button>
+                <button
+                    class="act"
+                    title=${this.text("editor.move_down")}
+                    ?disabled=${index === count - 1}
+                    @click=${() => this.moveDeviceBy(group, index, 1)}
+                >
+                    <ha-icon icon="mdi:arrow-down"></ha-icon>
+                </button>
+                <button class="act" title=${this.text("editor.remove")} @click=${() => this.removeDevice(group, index)}>
+                    <ha-icon icon="mdi:delete-outline"></ha-icon>
+                </button>
+            </div>
+        </div>`;
+  }
+  /** Opens a gateway or a group, or closes the one open, with none of a group's devices open or picked to move. */
+  openItem(open) {
+    this.open = open;
+    this.resetDevices();
+  }
+  resetDevices() {
+    this.openDevice = void 0;
+    this.targets = {};
+  }
+  withDevices(group, devices) {
+    const groups = [...this.config.groups ?? []];
+    const rest = { ...groups[group] };
+    delete rest.devices;
+    groups[group] = devices.length ? { ...rest, devices } : rest;
+    return { ...this.config, groups };
+  }
+  setDevice(group, index, value) {
+    const devices = [...this.config.groups?.[group]?.devices ?? []];
+    const before = devices[index];
+    const { entity, ...rest } = value;
+    devices[index] = { entity: entity ?? "", ...tidy(rest) };
+    this.commit(this.withDevices(group, devices), typedOnly(devices[index], before, ["label", "name"]));
+  }
+  moveDeviceTo(group, index, target) {
+    this.resetDevices();
+    this.commit(moveDevice(this.config, group, index, target));
+  }
+  moveDeviceBy(group, index, by) {
+    const devices = [...this.config.groups?.[group]?.devices ?? []];
+    const target = index + by;
+    if (target < 0 || target >= devices.length) return;
+    [devices[index], devices[target]] = [devices[target], devices[index]];
+    this.targets = {};
+    this.openDevice = target;
+    this.commit(this.withDevices(group, devices));
+  }
+  removeDevice(group, index) {
+    this.resetDevices();
+    this.commit(
+      this.withDevices(
+        group,
+        (this.config.groups?.[group]?.devices ?? []).filter((_2, i5) => i5 !== index)
+      )
+    );
+  }
+  addDevice(group) {
+    const devices = [...this.config.groups?.[group]?.devices ?? [], { entity: "" }];
+    this.targets = {};
+    this.openDevice = devices.length - 1;
+    this.commit(this.withDevices(group, devices));
   }
   itemForm(kind, index) {
     const gateways = this.config.gateways ?? [];
     const text = (key) => this.text(key);
-    const data = kind === "gateway" ? { via: "", ...gateways[index] } : (({ name, via, ...rest }) => ({ group_via: via ?? "", group_name: name, ...rest }))(
-      this.config.groups[index]
-    );
+    const data = kind === "gateway" ? { via: "", ...gateways[index] } : (({ name, via }) => ({ group_via: via ?? "", group_name: name }))(this.config.groups[index]);
     return b2`<div class="item-form">
             <ha-form
                 .hass=${this.hass}
                 .data=${data}
-                .schema=${kind === "gateway" ? gatewaySchema(gateways, index, text) : groupSchema(gateways, text)}
+                .schema=${kind === "gateway" ? gatewaySchema(gateways, index, text) : groupSchema(gateways)}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry) => this.helper(entry.name)}
                 @value-changed=${(event) => kind === "gateway" ? this.setGateway(index, event.detail.value) : this.setGroup(index, event.detail.value)}
             ></ha-form>
+            ${kind === "group" ? this.deviceList(index) : A}
         </div>`;
   }
   /** Writes a gateway's settings. One whose id changes takes everything behind it along, as they name it. */
@@ -1372,9 +1531,9 @@ var NetworkDevicesCardEditor = class extends i4 {
     );
   }
   setGroup(index, value) {
-    const { group_name: name, group_via: via, ...rest } = value;
+    const { group_name: name, group_via: via } = value;
     const groups = [...this.config.groups ?? []];
-    groups[index] = tidyGroup({ name, via, ...rest });
+    groups[index] = tidyGroup({ name, via, devices: groups[index]?.devices });
     this.commit({ ...this.config, groups }, typedOnly(groups[index], this.config.groups?.[index], ["name"]));
   }
   moveItem(kind, index, by) {
@@ -1383,6 +1542,7 @@ var NetworkDevicesCardEditor = class extends i4 {
     if (target < 0 || target >= items.length) return;
     [items[index], items[target]] = [items[target], items[index]];
     this.gatewayIds.clear();
+    this.resetDevices();
     if (this.open?.kind === kind && this.open.index === index) this.open = { kind, index: target };
     else if (this.open?.kind === kind && this.open.index === target) this.open = { kind, index };
     this.commit({ ...this.config, [`${kind}s`]: items });
@@ -1390,6 +1550,7 @@ var NetworkDevicesCardEditor = class extends i4 {
   removeItem(kind, index) {
     const items = this.items(kind).filter((_2, i5) => i5 !== index);
     this.gatewayIds.clear();
+    this.resetDevices();
     if (this.open?.kind === kind) {
       if (this.open.index === index) this.open = void 0;
       else if (this.open.index > index) this.open = { kind, index: this.open.index - 1 };
@@ -1400,7 +1561,7 @@ var NetworkDevicesCardEditor = class extends i4 {
   }
   addItem(kind) {
     const items = [...this.items(kind), kind === "gateway" ? { id: freeId(this.config.gateways ?? [], "gateway") } : {}];
-    this.open = { kind, index: items.length - 1 };
+    this.openItem({ kind, index: items.length - 1 });
     this.commit({ ...this.config, [`${kind}s`]: items });
   }
   valueChanged(event) {
@@ -1534,6 +1695,51 @@ NetworkDevicesCardEditor.styles = i`
             padding: 4px 12px 12px;
             margin-bottom: 6px;
         }
+        .devices {
+            margin: 12px 0 4px;
+        }
+        .device {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            border-radius: 8px;
+        }
+        .device.open {
+            background: var(--card-background-color);
+            border-radius: 8px 8px 0 0;
+        }
+        .device .pick {
+            padding: 4px;
+        }
+        .item-form .item:not(.open) .pick:hover,
+        .device:not(.open) .pick:hover {
+            background: var(--card-background-color);
+        }
+        .device .icon {
+            background: var(--card-background-color);
+        }
+        .device select {
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 40%;
+            font: inherit;
+            font-size: 13px;
+            color: var(--primary-text-color);
+            background: var(--card-background-color);
+            border: 1px solid var(--divider-color);
+            border-radius: 6px;
+            padding: 4px 6px;
+        }
+        .device-form {
+            background: var(--card-background-color);
+            border-radius: 0 0 8px 8px;
+            padding: 4px 8px 4px;
+            margin-bottom: 6px;
+        }
+        .tools {
+            display: flex;
+            justify-content: flex-end;
+        }
         .add {
             display: inline-flex;
             align-items: center;
@@ -1555,6 +1761,12 @@ __decorateClass([
 __decorateClass([
   r5()
 ], NetworkDevicesCardEditor.prototype, "open", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCardEditor.prototype, "openDevice", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCardEditor.prototype, "targets", 2);
 NetworkDevicesCardEditor = __decorateClass([
   t3("network-devices-card-editor")
 ], NetworkDevicesCardEditor);
