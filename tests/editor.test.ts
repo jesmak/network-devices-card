@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dropVia, freeId, renameGateway, tidyGateway, tidyGroup, typedOnly } from "../src/editor";
+import { dropVia, freeId, renameGateway, tidyGateway, tidyGroup, tidyTop, typedOnly } from "../src/editor";
 import type { NetworkDevicesCardConfig } from "../src/types";
 
 const config: NetworkDevicesCardConfig = {
@@ -54,5 +54,12 @@ describe("typedOnly", () => {
         expect(typedOnly({ id: "wifi", via: "router" }, { id: "wifi" }, ["id", "name"])).toBe(false);
         expect(typedOnly({ id: "wifi", name: "W", entity: "a.b" }, { id: "wifi" }, ["id", "name"])).toBe(false);
         expect(typedOnly({ id: "wifi" }, { id: "wifi" }, ["id"])).toBe(false);
+    });
+
+    it("sees typing in the title past the defaults the form fills in", () => {
+        const kept: NetworkDevicesCardConfig = { type: "custom:network-devices-card", title: "Cab" };
+        const form = { ...kept, title: "Cabin", row_step: "full", scroll_indicator: "both" } as NetworkDevicesCardConfig;
+        expect(typedOnly(tidyTop(form), kept, ["title"])).toBe(true);
+        expect(typedOnly(tidyTop({ ...form, row_step: "half" }), kept, ["title"])).toBe(false);
     });
 });

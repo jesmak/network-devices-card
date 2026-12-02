@@ -804,7 +804,7 @@ var en_default = {
     name: "Name",
     name_helper: "Shown on the card when the gateway doesn't answer",
     via: "Behind",
-    via_helper: "The gateway in front of this one, or of the group's devices",
+    via_helper: "The gateway in front of this one",
     entity: "Entity",
     entity_helper: "The gateway's device. Several make it a mesh, added as nodes.",
     icon: "Icon",
@@ -813,6 +813,8 @@ var en_default = {
     nodes: "Mesh nodes",
     nodes_helper: "The gateway answers while any of them does",
     group_name: "Name",
+    group_via: "Behind",
+    group_via_helper: "The gateway in front of the group's devices, unless a device names another",
     devices: "Devices",
     device_name: "Name",
     device_name_helper: "Shown when the tile is tapped, instead of the entity's",
@@ -887,7 +889,7 @@ var fi_default = {
     name: "Nimi",
     name_helper: "N\xE4kyy kortilla, kun yhdysk\xE4yt\xE4v\xE4 ei vastaa",
     via: "Takana",
-    via_helper: "Yhdysk\xE4yt\xE4v\xE4, jonka takana t\xE4m\xE4 tai ryhm\xE4n laitteet ovat",
+    via_helper: "Yhdysk\xE4yt\xE4v\xE4, jonka takana t\xE4m\xE4 on",
     entity: "Entiteetti",
     entity_helper: "Yhdysk\xE4yt\xE4v\xE4n laite. Useampi tekee siit\xE4 meshin, ja ne lis\xE4t\xE4\xE4n solmuiksi.",
     icon: "Kuvake",
@@ -896,6 +898,8 @@ var fi_default = {
     nodes: "Meshin solmut",
     nodes_helper: "Yhdysk\xE4yt\xE4v\xE4 vastaa, kun yksikin niist\xE4 vastaa",
     group_name: "Nimi",
+    group_via: "Takana",
+    group_via_helper: "Yhdysk\xE4yt\xE4v\xE4, jonka takana ryhm\xE4n laitteet ovat, ellei laitteelle ole annettu omaa",
     devices: "Laitteet",
     device_name: "Nimi",
     device_name_helper: "N\xE4kyy laattaa napautettaessa entiteetin nimen sijaan",
@@ -1181,7 +1185,7 @@ function groupSchema(gateways, text) {
   const via = viaSelector(gateways);
   return [
     { name: "group_name", selector: { text: {} } },
-    { name: "via", selector: via },
+    { name: "group_via", selector: via },
     { name: "devices", selector: { object: { multiple: true, label_field: "entity", fields: deviceFields(text, via) } } }
   ];
 }
@@ -1227,6 +1231,9 @@ function dropVia(config, id) {
     ...config.gateways ? { gateways: config.gateways.map(drop) } : {},
     ...config.groups ? { groups: config.groups.map((group) => ({ ...drop(group), ...group.devices ? { devices: group.devices.map(drop) } : {} })) } : {}
   };
+}
+function tidyTop(value) {
+  return tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
 }
 function typedOnly(after, before, texts) {
   const a3 = after ?? {};
@@ -1338,7 +1345,9 @@ var NetworkDevicesCardEditor = class extends i4 {
   itemForm(kind, index) {
     const gateways = this.config.gateways ?? [];
     const text = (key) => this.text(key);
-    const data = kind === "gateway" ? { via: "", ...gateways[index] } : (({ name, ...rest }) => ({ via: "", group_name: name, ...rest }))(this.config.groups[index]);
+    const data = kind === "gateway" ? { via: "", ...gateways[index] } : (({ name, via, ...rest }) => ({ group_via: via ?? "", group_name: name, ...rest }))(
+      this.config.groups[index]
+    );
     return b2`<div class="item-form">
             <ha-form
                 .hass=${this.hass}
@@ -1363,9 +1372,9 @@ var NetworkDevicesCardEditor = class extends i4 {
     );
   }
   setGroup(index, value) {
-    const { group_name: name, ...rest } = value;
+    const { group_name: name, group_via: via, ...rest } = value;
     const groups = [...this.config.groups ?? []];
-    groups[index] = tidyGroup({ name, ...rest });
+    groups[index] = tidyGroup({ name, via, ...rest });
     this.commit({ ...this.config, groups }, typedOnly(groups[index], this.config.groups?.[index], ["name"]));
   }
   moveItem(kind, index, by) {
@@ -1396,11 +1405,11 @@ var NetworkDevicesCardEditor = class extends i4 {
   }
   valueChanged(event) {
     const value = { ...event.detail.value, gateways: this.config.gateways, groups: this.config.groups };
-    this.commit(value, typedOnly(value, this.config, ["title"]));
+    this.commit(value, typedOnly(tidyTop(value), this.config, ["title"]));
   }
   /** Tidies a configuration and hands it to Home Assistant. */
   commit(value, typed = false) {
-    const config = tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
+    const config = tidyTop(value);
     if (config.title == null) delete config.title;
     if (!config.gateways?.length) delete config.gateways;
     if (!config.groups?.length) delete config.groups;

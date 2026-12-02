@@ -56,7 +56,7 @@ function groupSchema(gateways: GatewayConfig[], text: (key: string) => string): 
     const via = viaSelector(gateways);
     return [
         { name: "group_name", selector: { text: {} } },
-        { name: "via", selector: via },
+        { name: "group_via", selector: via },
         { name: "devices", selector: { object: { multiple: true, label_field: "entity", fields: deviceFields(text, via) } } },
     ];
 }
@@ -127,6 +127,11 @@ export function dropVia(config: NetworkDevicesCardConfig, id: string): NetworkDe
             ? { groups: config.groups.map((group) => ({ ...drop(group), ...(group.devices ? { devices: group.devices.map(drop) } : {}) })) }
             : {}),
     };
+}
+
+/** The card's own settings without the defaults the forms fill in, as the configuration keeps them. */
+export function tidyTop(value: NetworkDevicesCardConfig): NetworkDevicesCardConfig {
+    return tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
 }
 
 /**
@@ -264,11 +269,13 @@ export class NetworkDevicesCardEditor extends LitElement {
     private itemForm(kind: Kind, index: number): TemplateResult {
         const gateways = this.config.gateways ?? [];
         const text = (key: string) => this.text(key);
-        // The group's name is `group_name` in the form, so its label differs from a gateway's name.
+        // The group's name and via are `group_name` and `group_via` in the form, so their texts differ from a gateway's.
         const data =
             kind === "gateway"
                 ? { via: "", ...gateways[index] }
-                : (({ name, ...rest }: GroupConfig) => ({ via: "", group_name: name, ...rest }))(this.config.groups![index]!);
+                : (({ name, via, ...rest }: GroupConfig) => ({ group_via: via ?? "", group_name: name, ...rest }))(
+                      this.config.groups![index]!,
+                  );
         return html`<div class="item-form">
             <ha-form
                 .hass=${this.hass}
@@ -298,9 +305,9 @@ export class NetworkDevicesCardEditor extends LitElement {
     }
 
     private setGroup(index: number, value: Record<string, unknown>): void {
-        const { group_name: name, ...rest } = value;
+        const { group_name: name, group_via: via, ...rest } = value;
         const groups = [...(this.config.groups ?? [])];
-        groups[index] = tidyGroup({ name, ...rest } as GroupConfig);
+        groups[index] = tidyGroup({ name, via, ...rest } as GroupConfig);
         this.commit({ ...this.config, groups }, typedOnly(groups[index], this.config.groups?.[index], ["name"]));
     }
 
@@ -337,12 +344,12 @@ export class NetworkDevicesCardEditor extends LitElement {
     private valueChanged(event: CustomEvent<{ value: NetworkDevicesCardConfig }>): void {
         // The forms show the defaults. The gateways and groups are edited in their own lists.
         const value = { ...event.detail.value, gateways: this.config.gateways, groups: this.config.groups };
-        this.commit(value, typedOnly(value, this.config, ["title"]));
+        this.commit(value, typedOnly(tidyTop(value), this.config, ["title"]));
     }
 
     /** Tidies a configuration and hands it to Home Assistant. */
     private commit(value: NetworkDevicesCardConfig, typed = false): void {
-        const config: NetworkDevicesCardConfig = tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
+        const config = tidyTop(value);
         // An empty title is kept, as it hides the title. Only a title never set is left out.
         if (config.title == null) delete config.title;
         if (!config.gateways?.length) delete config.gateways;

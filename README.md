@@ -63,15 +63,15 @@ masonry view or a stack.
 A gateway is one device, given as `entity`, or a mesh of several, given as `nodes`. With both, its own `entity` is the
 mesh's first node.
 
-| Name     | Type   | Description                                                                                      | Default                                    |
-| -------- | ------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| `id`     | string | What the `via` of the gateways, groups and devices behind it names                               | required                                   |
-| `name`   | string | The gateway's name in the header when it doesn't answer, and beside a mesh's nodes               | A single device's name, otherwise the `id` |
-| `via`    | string | The `id` of the gateway this one is behind                                                       |                                            |
-| `entity` | string | The gateway's device                                                                             |                                            |
-| `icon`   | string | Its device's icon                                                                                | The entity's icon, or `mdi:lan`            |
-| `label`  | string | A text beside its device's icon                                                                  |                                            |
-| `nodes`  | list   | The devices of a mesh, each with `entity`, `icon`, `label` and `name` as a device in a group has |                                            |
+| Name     | Type   | Description                                                                                      | Default                                     |
+| -------- | ------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `id`     | string | What the `via` of the gateways, groups and devices behind it names                               | required                                    |
+| `name`   | string | The gateway's name in the header when it doesn't answer, and beside a mesh's nodes               | A single device's name, otherwise the `id`  |
+| `via`    | string | The `id` of the gateway this one is behind                                                       |                                             |
+| `entity` | string | The gateway's device                                                                             |                                             |
+| `icon`   | string | Its device's icon                                                                                | The entity's `icon` attribute, or `mdi:lan` |
+| `label`  | string | A text beside its device's icon                                                                  |                                             |
+| `nodes`  | list   | The devices of a mesh, each with `entity`, `icon`, `label` and `name` as a device in a group has |                                             |
 
 ### A group's options
 
@@ -83,13 +83,13 @@ mesh's first node.
 
 ### A device's options
 
-| Name     | Type   | Description                                                                | Default                         |
-| -------- | ------ | -------------------------------------------------------------------------- | ------------------------------- |
-| `entity` | string | The entity that tells whether the device answers                           | required                        |
-| `icon`   | string | The tile's icon                                                            | The entity's icon, or `mdi:lan` |
-| `label`  | string | A text beside the icon, which widens the tile                              |                                 |
-| `name`   | string | The device's name in the status box and the tile's tooltip                 | The name of the entity's device |
-| `via`    | string | The `id` of the gateway the device is behind, instead of its group's `via` |                                 |
+| Name     | Type   | Description                                                                | Default                                     |
+| -------- | ------ | -------------------------------------------------------------------------- | ------------------------------------------- |
+| `entity` | string | The entity that tells whether the device answers                           | required                                    |
+| `icon`   | string | The tile's icon                                                            | The entity's `icon` attribute, or `mdi:lan` |
+| `label`  | string | A text beside the icon, which widens the tile                              |                                             |
+| `name`   | string | The device's name in the status box and the tile's tooltip                 | The name of the entity's device             |
+| `via`    | string | The `id` of the gateway the device is behind, instead of its group's `via` |                                             |
 
 ## What it shows
 
