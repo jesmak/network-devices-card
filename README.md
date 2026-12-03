@@ -208,6 +208,7 @@ is the file the Marketplace installs and is committed to the repository.
 | `src/network-devices-card.ts` | The card itself                                                                    |
 | `src/editor.ts`               | The visual editor                                                                  |
 | `src/network.ts`              | Which devices answer, which gateways cut off what is behind them, the config check |
+| `src/glyph.ts`                | Centring an icon by what is drawn in it                                            |
 | `src/height.ts`               | The height mode, shared with the author's other cards                              |
 | `src/rows.ts`                 | Rounding to the rows of a sections view, shared with the author's other cards      |
 | `src/fade.ts`                 | The fading edges of what scrolls, shared with the author's other cards             |
