@@ -5,11 +5,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 
 import { CARD_VERSION, DEFAULT_SCROLL_INDICATOR } from "./const";
 import "./editor";
 import { ScrollFade, fadeStyles, scrollIndicator, validScrollIndicator } from "./fade";
 import type { HomeAssistant } from "./hass";
+import { centreIcon } from "./glyph";
 import { gridMinRows, heightCardSize, heightStyle, validHeight } from "./height";
 import { browserLanguage, translate } from "./localize/localize";
 import { faultOf, networkOf, watchedOf } from "./network";
@@ -124,6 +126,7 @@ export class NetworkDevicesCard extends LitElement {
     private watched: string[] = [];
     private timer?: number;
     private frame?: number;
+    private iconTimer?: number;
     private readonly resizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => this.measureSoon());
 
     constructor() {
@@ -178,6 +181,7 @@ export class NetworkDevicesCard extends LitElement {
     public disconnectedCallback(): void {
         super.disconnectedCallback();
         window.clearInterval(this.timer);
+        window.clearTimeout(this.iconTimer);
         this.resizes?.disconnect();
         cancelAnimationFrame(this.frame ?? 0);
     }
@@ -202,8 +206,38 @@ export class NetworkDevicesCard extends LitElement {
     private measureSoon(): void {
         cancelAnimationFrame(this.frame ?? 0);
         this.frame = requestAnimationFrame(() => {
+            this.fitMeshes();
             this.countLines();
             this.fillRows();
+            this.centreIcons();
+        });
+    }
+
+    /** Home Assistant loads icons on its own time, so those not there yet are tried again for a few seconds. */
+    private centreIcons(tries = 25): void {
+        window.clearTimeout(this.iconTimer);
+        let missing = false;
+        for (const icon of this.renderRoot.querySelectorAll<HTMLElement>("ha-icon.centred")) {
+            if (!icon.style.translate && !centreIcon(icon)) missing = true;
+        }
+        if (missing && tries) this.iconTimer = window.setTimeout(() => this.centreIcons(tries - 1), 200);
+    }
+
+    /** Ends a mesh's frame at its widest line of tiles, as a box whose content wraps otherwise takes all the width it could. */
+    private fitMeshes(): void {
+        const meshes = [...this.renderRoot.querySelectorAll<HTMLElement>(".mesh")];
+        for (const mesh of meshes) mesh.style.maxWidth = "";
+        const widths = meshes.map((mesh) => {
+            const scale = mesh.offsetWidth ? drawnScale(mesh) : 0;
+            if (!scale) return 0;
+            const style = getComputedStyle(mesh);
+            const parts = [...mesh.querySelectorAll(".mesh-name, .tile")].map((part) => part.getBoundingClientRect().right);
+            const content = (Math.max(...parts) - mesh.getBoundingClientRect().left) / scale;
+            // Rounded up, so a fraction of a pixel doesn't wrap a tile that fitted.
+            return Math.ceil(content + px(style.paddingRight) + px(style.borderRightWidth));
+        });
+        meshes.forEach((mesh, index) => {
+            if (widths[index]) mesh.style.maxWidth = `${widths[index]}px`;
         });
     }
 
@@ -303,7 +337,7 @@ export class NetworkDevicesCard extends LitElement {
                 : [this.count("card.summary_up", devices.length), "up"];
         const title = this.config!.title ?? this.text("common.title");
         return html`<div class="hd">
-            <ha-icon class="hd-icon ${level}" icon=${level === "down" ? "mdi:lan-disconnect" : "mdi:check-network-outline"}></ha-icon>
+            ${this.icon(level === "down" ? "mdi:lan-disconnect" : "mdi:check-network-outline", `hd-icon ${level}`)}
             ${title ? html`<div class="hd-title" title=${title}>${title}</div>` : nothing}
             ${devices.length ? html`<div class="hd-summary ${level}" title=${summary}>${summary}</div>` : nothing}
         </div>`;
@@ -355,7 +389,8 @@ export class NetworkDevicesCard extends LitElement {
                 ${gateways.map((gateway) => {
                     const own = gateway.mesh
                         ? html`<span class="mesh ${cutOff.has(gateway) ? "down" : ""}">
-                              <span class="mesh-name">${gateway.name}</span>${gateway.nodes.map((node) => this.tile(node))}
+                              <span class="mesh-name">${gateway.name}</span>
+                              <span class="mesh-nodes">${gateway.nodes.map((node) => this.tile(node))}</span>
                           </span>`
                         : gateway.nodes.map((node) => this.tile(node));
                     // The arrow wraps to a new line with the gateway it points at, never apart from it.
@@ -392,8 +427,13 @@ export class NetworkDevicesCard extends LitElement {
             aria-pressed=${chosen ? "true" : "false"}
             @click=${() => (this.selected = chosen ? undefined : device.key)}
         >
-            <ha-icon icon=${device.icon}></ha-icon>${device.label ? html`<span class="label">${device.label}</span>` : nothing}
+            ${this.icon(device.icon)}${device.label ? html`<span class="label">${device.label}</span>` : nothing}
         </button>`;
+    }
+
+    /** An icon centred by its glyph. A changed icon is a new element, so a glyph is never measured from the icon before it. */
+    private icon(icon: string, classes = ""): unknown {
+        return keyed(icon, html`<ha-icon class="centred ${classes}" icon=${icon}></ha-icon>`);
     }
 
     private duration(ms: number): string {
@@ -627,8 +667,8 @@ export class NetworkDevicesCard extends LitElement {
                 .mesh {
                     display: inline-flex;
                     flex-wrap: wrap;
-                    align-items: center;
-                    gap: 4px;
+                    align-items: flex-start;
+                    gap: 0 6px;
                     max-width: 100%;
                     box-sizing: border-box;
                     padding: 3px;
@@ -639,9 +679,19 @@ export class NetworkDevicesCard extends LitElement {
                     flex: 0 1 auto;
                     min-width: 0;
                 }
+                /* Beside the name while its widest tile fits there, otherwise under it. */
+                .mesh-nodes {
+                    flex: 1 1 min-content;
+                    min-width: 0;
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 6px;
+                }
+                /* As tall as a tile, so it is level with the first line of them. */
                 .mesh-name {
-                    padding: 0 4px 0 6px;
+                    padding-left: 6px;
                     font-size: 11px;
+                    line-height: 30px;
                     color: var(--secondary-text-color);
                 }
                 .mesh.down {
@@ -656,6 +706,13 @@ export class NetworkDevicesCard extends LitElement {
                     gap: 6px;
                     min-width: 0;
                     max-width: 100%;
+                }
+                /* A mesh wraps its nodes in the room beside the gateway before it, and goes under it only when its widest tile doesn't fit. */
+                .tiles > .hop,
+                .tiles > .mesh {
+                    flex: 1 1 min-content;
+                    max-width: max-content;
+                    min-width: 0;
                 }
                 .arrow {
                     flex: none;
