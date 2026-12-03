@@ -14,8 +14,8 @@
     },
     "card": {
         "connections": "Yhteydet",
-        "summary_up_one": "Vastaa",
-        "summary_up_other": "Kaikki {count} vastaavat",
+        "summary_up_one": "Tavoitettavissa",
+        "summary_up_other": "Kaikki {count} tavoitettavissa",
         "summary_down": "{down}/{count} ei vastaa",
         "summary_unknown": "{unknown}/{count} tila ei tiedossa",
         "cut_off": "{names} ei yhteyttä",

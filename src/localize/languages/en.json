@@ -14,8 +14,8 @@
     },
     "card": {
         "connections": "Connections",
-        "summary_up_one": "Answers",
-        "summary_up_other": "All {count} answer",
+        "summary_up_one": "Reachable",
+        "summary_up_other": "All {count} reachable",
         "summary_down": "{down}/{count} not answering",
         "summary_unknown": "{unknown}/{count} unknown",
         "cut_off": "No connection to {names}",

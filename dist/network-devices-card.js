@@ -764,8 +764,8 @@ var en_default = {
   },
   card: {
     connections: "Connections",
-    summary_up_one: "Answers",
-    summary_up_other: "All {count} answer",
+    summary_up_one: "Reachable",
+    summary_up_other: "All {count} reachable",
     summary_down: "{down}/{count} not answering",
     summary_unknown: "{unknown}/{count} unknown",
     cut_off: "No connection to {names}",
@@ -854,8 +854,8 @@ var fi_default = {
   },
   card: {
     connections: "Yhteydet",
-    summary_up_one: "Vastaa",
-    summary_up_other: "Kaikki {count} vastaavat",
+    summary_up_one: "Tavoitettavissa",
+    summary_up_other: "Kaikki {count} tavoitettavissa",
     summary_down: "{down}/{count} ei vastaa",
     summary_unknown: "{unknown}/{count} tila ei tiedossa",
     cut_off: "{names} ei yhteytt\xE4",
