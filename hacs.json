@@ -1,0 +1,6 @@
+{
+    "name": "Network devices card",
+    "render_readme": true,
+    "filename": "network-devices-card.js",
+    "homeassistant": "2026.9.3"
+}
