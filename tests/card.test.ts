@@ -13,9 +13,39 @@ describe("setConfig", () => {
             { type, groups: [{ devices: [{ icon: "mdi:cctv" }] }] },
             { type, gateways: [{ name: "No id" }] },
             { type, gateways: [{ id: "a", nodes: [{ entity: "x.y", via: "a" }] }] },
+            { type, title: 5 },
+            { type, hide_scrollbar: "yes" },
         ]) {
             expect(() => card.setConfig(config as never)).toThrow("Invalid configuration");
         }
+    });
+
+    it("names the options that are no longer in use", () => {
+        expect(() => new NetworkDevicesCard().setConfig({ type, height_mode: "fixed", row_step: "half" } as never)).toThrow(
+            "height_mode, row_step",
+        );
+    });
+
+    it("turns down a layout it doesn't have", () => {
+        expect(() => new NetworkDevicesCard().setConfig({ type, layout: "compact" } as never)).toThrow("Invalid layout");
+    });
+
+    it("turns down a height lower than its least rows", () => {
+        expect(() => new NetworkDevicesCard().setConfig({ type, height: 150 })).toThrow("at least 184");
+    });
+
+    it("turns down fewer rows than the card needs", () => {
+        expect(() => new NetworkDevicesCard().setConfig({ type, rows: 2 })).toThrow("at least 3");
+    });
+
+    it("is one row as a line, and follows its content otherwise", () => {
+        const card = new NetworkDevicesCard();
+        card.setConfig({ type, layout: "line" });
+        expect(card.getGridOptions()).toMatchObject({ rows: 1, min_rows: 1, max_rows: 1 });
+        card.setConfig({ type });
+        expect(card.getGridOptions()).not.toHaveProperty("rows");
+        card.setConfig({ type, rows: 5 });
+        expect(card.getGridOptions()).toMatchObject({ rows: 5, min_rows: 3 });
     });
 
     it("says which via points nowhere", () => {

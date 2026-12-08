@@ -643,147 +643,6 @@ var i6 = e5(class extends i5 {
 
 // src/const.ts
 var CARD_VERSION = "1.0.0";
-var DEFAULT_SCROLL_INDICATOR = "both";
-
-// src/fade.ts
-var SCROLL_INDICATORS = ["both", "fade", "scrollbar"];
-function validScrollIndicator(config) {
-  return config.scroll_indicator === void 0 || config.scroll_indicator === null || SCROLL_INDICATORS.includes(config.scroll_indicator);
-}
-function scrollIndicator(config, fallback) {
-  return config.scroll_indicator ?? fallback;
-}
-function scrollIndicatorSchema(text) {
-  return [
-    {
-      name: "scroll_indicator",
-      selector: {
-        select: {
-          mode: "dropdown",
-          options: SCROLL_INDICATORS.map((value) => ({ value, label: text(`editor.scroll_indicator_${value}`) }))
-        }
-      }
-    }
-  ];
-}
-function scrollIndicatorData(config, fallback) {
-  return { ...config, scroll_indicator: scrollIndicator(config, fallback) };
-}
-function tidyScrollIndicator(config, fallback) {
-  const tidied = { ...config };
-  if (scrollIndicator(tidied, fallback) === fallback) {
-    delete tidied.scroll_indicator;
-  }
-  return tidied;
-}
-var fadeStyles = i`
-    .fades {
-        --fade-length: min(24px, 25%);
-        scroll-padding-block: calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)) var(--fade-length, 24px);
-    }
-
-    .fade-top {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
-        );
-    }
-
-    .fade-bottom {
-        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px));
-    }
-
-    .fade-top.fade-bottom {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
-            #000 calc(100% - var(--fade-length, 24px)),
-            transparent
-        );
-    }
-
-    /* Over the card's own scrollbar style, whatever its selector. */
-    .scroll-hidden {
-        scrollbar-width: none !important;
-    }
-
-    .scroll-hidden::-webkit-scrollbar {
-        display: none;
-    }
-`;
-function markFade(part) {
-  const hidden = part.scrollHeight - part.clientHeight;
-  part.classList.toggle("fade-top", hidden > 1 && part.scrollTop > 1);
-  part.classList.toggle("fade-bottom", hidden > 1 && hidden - part.scrollTop > 1);
-}
-var onScroll = (event) => markFade(event.currentTarget);
-var ScrollFade = class {
-  constructor(host, parts, indicator) {
-    this.host = host;
-    this.parts = parts;
-    this.indicator = indicator;
-    /** Each followed part with the children whose size it watches. */
-    this.followed = /* @__PURE__ */ new Map();
-    this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
-      for (const { target } of entries) {
-        const part = this.followed.has(target) ? target : target.parentElement;
-        if (part && this.followed.has(part)) {
-          markFade(part);
-        }
-      }
-    });
-    host.addController(this);
-  }
-  hostConnected() {
-    if (this.host.hasUpdated) {
-      this.follow();
-    }
-  }
-  hostUpdated() {
-    if (this.host.isConnected) {
-      this.follow();
-    }
-  }
-  hostDisconnected() {
-    for (const part of [...this.followed.keys()]) {
-      this.forget(part);
-    }
-  }
-  follow() {
-    const indicator = this.indicator();
-    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
-    for (const part of [...this.followed.keys()]) {
-      if (!now.has(part)) {
-        this.forget(part);
-      }
-    }
-    for (const part of now) {
-      if (!this.followed.has(part)) {
-        part.addEventListener("scroll", onScroll, { passive: true });
-        this.resized?.observe(part);
-      }
-      part.classList.add("fades");
-      part.classList.toggle("scroll-hidden", indicator === "fade");
-      const before = this.followed.get(part) ?? [];
-      const children = [...part.children];
-      before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
-      children.filter((child) => !before.includes(child)).forEach((child) => this.resized?.observe(child));
-      this.followed.set(part, children);
-      markFade(part);
-    }
-  }
-  forget(part) {
-    this.followed.get(part)?.forEach((child) => this.resized?.unobserve(child));
-    this.followed.delete(part);
-    part.removeEventListener("scroll", onScroll);
-    this.resized?.unobserve(part);
-    part.classList.remove("fades", "fade-top", "fade-bottom", "scroll-hidden");
-  }
-};
 
 // src/localize/languages/en.json
 var en_default = {
@@ -796,26 +655,37 @@ var en_default = {
     duplicate_gateway: "Two gateways have the id {id}",
     unknown_via: "No gateway has the id {via} that a via names",
     via_loop: "The gateway {id} ends up behind itself",
-    invalid_height: "Invalid height. height and max_height must be positive numbers of pixels, and height_mode auto, fixed or max.",
-    invalid_row_step: "Invalid rounding. row_step must be full or half.",
-    invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar."
+    removed_options: "These options are no longer in use, {options}. Remove them.",
+    invalid_layout: "Invalid layout. It must be full or line.",
+    invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
+    invalid_height: "Invalid height. It must be a number of pixels, at least {min}."
   },
   card: {
     connections: "Connections",
     summary_up_one: "Reachable",
     summary_up_other: "All {count} reachable",
-    summary_down: "{down}/{count} not answering",
     summary_unknown: "{unknown}/{count} unknown",
+    all_answer_one: "The device answers",
+    all_answer_other: "All {count} devices answer",
     cut_off: "No connection to {names}",
+    line_down_device: "{name} not answering",
+    line_down_one: "{count} device not answering",
+    line_down_other: "{count} devices not answering",
     up: "answers",
     down: "not answering",
     down_for: "not answering for {time}",
     state_unknown: "state unknown",
-    behind: "Behind the gateway {name}",
     unknown_one: "The state of {count} device is unknown",
     unknown_other: "The state of {count} devices is unknown",
     group_down_one: "{count} not answering",
     group_down_other: "{count} not answering",
+    popup_up: "Answers",
+    popup_down: "Not answering",
+    popup_down_for: "Not answering for {time}",
+    popup_unknown: "State unknown",
+    gateway: "Gateway: {name}",
+    show_details: "Show details",
+    close: "Close",
     minutes: "{minutes} min",
     hours: "{hours} h {minutes} min",
     days: "{days} d {hours} h"
@@ -863,15 +733,10 @@ var en_default = {
     device_new: "New device",
     device_group: "Group",
     move_to_group: "Move to the chosen group",
-    row_step: "Rounding in a sections view",
-    row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space",
-    row_step_full: "Whole rows",
-    row_step_half: "Half rows",
-    scroll_indicator: "Scrolling",
-    scroll_indicator_helper: "Shown when the card's height is limited and its content doesn't all fit",
-    scroll_indicator_both: "Faded edge and scrollbar",
-    scroll_indicator_fade: "Faded edge",
-    scroll_indicator_scrollbar: "Scrollbar"
+    layout: "Layout",
+    layout_helper: "Full shows every device. Line is a single row that says whether they answer.",
+    layout_full: "Full",
+    layout_line: "Line"
   }
 };
 
@@ -886,26 +751,37 @@ var fi_default = {
     duplicate_gateway: "Kahdella yhdysk\xE4yt\xE4v\xE4ll\xE4 on tunnus {id}",
     unknown_via: "Mill\xE4\xE4n yhdysk\xE4yt\xE4v\xE4ll\xE4 ei ole tunnusta {via}, joka on annettu via-kohdassa",
     via_loop: "Yhdysk\xE4yt\xE4v\xE4 {id} p\xE4\xE4tyy itsens\xE4 taakse",
-    invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
-    invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
-    invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar."
+    removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne.",
+    invalid_layout: "Virheellinen layout. Sen on oltava full tai line.",
+    invalid_rows: "Virheellinen rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
+    invalid_height: "Virheellinen height. Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}."
   },
   card: {
     connections: "Yhteydet",
     summary_up_one: "Tavoitettavissa",
     summary_up_other: "Kaikki {count} tavoitettavissa",
-    summary_down: "{down}/{count} ei vastaa",
     summary_unknown: "{unknown}/{count} tila ei tiedossa",
+    all_answer_one: "Laite vastaa",
+    all_answer_other: "Kaikki {count} laitetta vastaavat",
     cut_off: "{names} ei yhteytt\xE4",
+    line_down_device: "{name} ei vastaa",
+    line_down_one: "{count} laite ei vastaa",
+    line_down_other: "{count} laitetta ei vastaa",
     up: "vastaa",
     down: "ei vastaa",
     down_for: "ei vastaa {time}",
     state_unknown: "tila ei tiedossa",
-    behind: "Yhdysk\xE4yt\xE4v\xE4n {name} takana",
     unknown_one: "{count} laitteen tila ei tiedossa",
     unknown_other: "{count} laitteen tila ei tiedossa",
     group_down_one: "{count} ei vastaa",
     group_down_other: "{count} ei vastaa",
+    popup_up: "Vastaa",
+    popup_down: "Ei vastaa",
+    popup_down_for: "Ei vastaa {time}",
+    popup_unknown: "Tila ei tiedossa",
+    gateway: "Yhdysk\xE4yt\xE4v\xE4: {name}",
+    show_details: "N\xE4yt\xE4 tiedot",
+    close: "Sulje",
     minutes: "{minutes} min",
     hours: "{hours} t {minutes} min",
     days: "{days} pv {hours} t"
@@ -953,15 +829,10 @@ var fi_default = {
     device_new: "Uusi laite",
     device_group: "Ryhm\xE4",
     move_to_group: "Siirr\xE4 valittuun ryhm\xE4\xE4n",
-    row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
-    row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin",
-    row_step_full: "Kokonaisiin riveihin",
-    row_step_half: "Puolikkaisiin riveihin",
-    scroll_indicator: "Vieritys",
-    scroll_indicator_helper: "N\xE4kyy, kun kortin korkeus on rajattu eik\xE4 koko sis\xE4lt\xF6 mahdu siihen",
-    scroll_indicator_both: "H\xE4ivytetty reuna ja vierityspalkki",
-    scroll_indicator_fade: "H\xE4ivytetty reuna",
-    scroll_indicator_scrollbar: "Vierityspalkki"
+    layout: "Asettelu",
+    layout_helper: "T\xE4ysi n\xE4ytt\xE4\xE4 kaikki laitteet. Rivi on yksi ainoa rivi, joka kertoo, vastaavatko ne.",
+    layout_full: "T\xE4ysi",
+    layout_line: "Rivi"
   }
 };
 
@@ -1003,7 +874,7 @@ function browserLanguage() {
 var DEFAULT_ICON = "mdi:lan";
 function nodesOf(gateway) {
   const own = gateway.entity ? [{ entity: gateway.entity, icon: gateway.icon, label: gateway.label }] : [];
-  return [...own, ...gateway.nodes ?? []];
+  return [...own, ...(gateway.nodes ?? []).filter((node) => node.entity)];
 }
 function faultOf(config) {
   const gateways = config.gateways ?? [];
@@ -1088,7 +959,8 @@ function networkOf(hass, config) {
   });
   const groups = (config.groups ?? []).map((group, index) => ({
     ...group.name ? { name: group.name } : {},
-    devices: (group.devices ?? []).map((entry, n5) => device(`d${index}.${n5}`, entry, entry.via ?? group.via))
+    // A device whose entity isn't picked yet, as the editor adds one, isn't drawn. It keeps its place for the keys.
+    devices: (group.devices ?? []).map((entry, n5) => entry.entity ? device(`d${index}.${n5}`, entry, entry.via ?? group.via) : void 0).filter((view) => view !== void 0)
   }));
   return {
     gateways: gatewayViews,
@@ -1104,104 +976,8 @@ function watchedOf(config) {
   ];
 }
 
-// src/height.ts
-var HEIGHT_MODES = ["auto", "fixed", "max"];
-var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
-function validHeight(config) {
-  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
-}
-function heightMode(config) {
-  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
-}
-var ROW_HEIGHT = 56;
-var ROW_GAP = 8;
-function heightStyle(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") {
-    return "height: 100%";
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return `height: ${Math.max(config.height, minimum)}px`;
-  }
-  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
-}
-function gridMinRows(minimum) {
-  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
-}
-function heightCardSize(config, content, minimum = 0) {
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return Math.max(1, Math.round(Math.max(config.height, minimum) / 50));
-  }
-  return mode === "max" && config.max_height ? Math.max(1, Math.min(content, Math.round(Math.max(config.max_height, minimum) / 50))) : content;
-}
-
-// src/rows.ts
-var ROW_STEPS = ["full", "half"];
-var ROW_PX = 64;
-var ROW_GAP_PX = 8;
-function validRowStep(config) {
-  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
-}
-var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
-var SLACK_PX = 0.01;
-function drawnScale(card) {
-  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
-  const drawn = card.getBoundingClientRect().width;
-  return layout > 0 && drawn > 0 ? drawn / layout : 1;
-}
-function filledHeight(content, config, limit = Infinity) {
-  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
-}
-function spareRoom(filled, content) {
-  return Math.max(0, Math.floor(filled - content + SLACK_PX));
-}
-function fillLimit(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout !== "grid" || typeof rows === "number") {
-    return 0;
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return 0;
-  }
-  if (mode !== "max" || !config.max_height) {
-    return Infinity;
-  }
-  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
-  return Math.max(down, filledHeight(minimum, config));
-}
-function filledStyle(config, layout, minimum, filled) {
-  const limit = fillLimit(config, layout, minimum);
-  if (!limit) {
-    return heightStyle(config, layout, minimum);
-  }
-  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
-}
-function rowStepSchema(config, text) {
-  if (heightMode(config) === "fixed" && config.height) {
-    return [];
-  }
-  return [
-    {
-      name: "row_step",
-      selector: {
-        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
-      }
-    }
-  ];
-}
-function rowStepData(config) {
-  return { ...config, row_step: config.row_step ?? "full" };
-}
-function tidyRowStep(config) {
-  const tidied = { ...config };
-  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
-    delete tidied.row_step;
-  }
-  return tidied;
-}
+// src/types.ts
+var LAYOUTS = ["full", "line"];
 
 // src/editor.ts
 var TYPING_MS = 350;
@@ -1244,7 +1020,16 @@ function groupSchema(gateways) {
     { name: "group_via", selector: viaSelector(gateways) }
   ];
 }
-var TOP_SCHEMA = [{ name: "title", selector: { text: {} } }];
+function topSchema(line, text) {
+  return [
+    {
+      name: "layout",
+      required: true,
+      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
+    },
+    ...line ? [] : [{ name: "title", selector: { text: {} } }]
+  ];
+}
 var empty = (value) => value === void 0 || value === null || String(value).trim() === "" || Array.isArray(value) && value.length === 0;
 function tidy(value) {
   return Object.fromEntries(Object.entries(value).filter(([, field]) => !empty(field)));
@@ -1305,7 +1090,9 @@ function moveDevice(config, from, index, to) {
   };
 }
 function tidyTop(value) {
-  return tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
+  const config = { ...value };
+  if (config.layout === LAYOUTS[0]) delete config.layout;
+  return config;
 }
 function typedOnly(after, before, texts) {
   const a3 = after ?? {};
@@ -1335,16 +1122,16 @@ var NetworkDevicesCardEditor = class extends i4 {
   }
   render() {
     if (!this.hass) return A;
-    const form = (schema) => b2`<ha-form
+    const form = (schema2) => b2`<ha-form
                 .hass=${this.hass}
-                .data=${scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR)}
-                .schema=${schema}
+                .data=${{ ...this.config, layout: this.config.layout ?? LAYOUTS[0] }}
+                .schema=${schema2}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry) => this.helper(entry.name)}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-    return b2`${form(TOP_SCHEMA)} ${this.list("gateway")} ${this.list("group")}
-        ${form([...rowStepSchema(this.config, (key) => this.text(key)), ...scrollIndicatorSchema((key) => this.text(key))])}`;
+    const schema = topSchema(this.config.layout === "line", (key) => this.text(key));
+    return b2`${form(schema)} ${this.list("gateway")} ${this.list("group")}`;
   }
   items(kind) {
     return (kind === "gateway" ? this.config.gateways : this.config.groups) ?? [];
@@ -1812,6 +1599,135 @@ NetworkDevicesCardEditor = __decorateClass([
   t3("network-devices-card-editor")
 ], NetworkDevicesCardEditor);
 
+// src/fade.ts
+var fadeStyles = i`
+    .fades {
+        --fade-length: min(24px, 25%);
+        scroll-padding-block: calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)) var(--fade-length, 24px);
+    }
+
+    .fade-top {
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    .fade-bottom {
+        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px)), linear-gradient(#000, #000);
+    }
+
+    .fade-top.fade-bottom {
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
+                #000 calc(100% - var(--fade-length, 24px)),
+                transparent
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    /*
+     * The fade stops short of the part's own scrollbar, which a second layer keeps whole. --look-bar is what the bar
+     * takes, from look.ts, and nothing in a card without it.
+     */
+    .fade-top,
+    .fade-bottom {
+        mask-size:
+            calc(100% - var(--look-bar, 0px)) 100%,
+            var(--look-bar, 0px) 100%;
+        mask-position:
+            0 0,
+            100% 0;
+        mask-repeat: no-repeat;
+    }
+
+    /* Over the card's own scrollbar style, whatever its selector. */
+    .scroll-hidden {
+        scrollbar-width: none !important;
+    }
+
+    .scroll-hidden::-webkit-scrollbar {
+        display: none;
+    }
+`;
+function markFade(part) {
+  const hidden = part.scrollHeight - part.clientHeight;
+  part.classList.toggle("fade-top", hidden > 1 && part.scrollTop > 1);
+  part.classList.toggle("fade-bottom", hidden > 1 && hidden - part.scrollTop > 1);
+}
+var onScroll = (event) => markFade(event.currentTarget);
+var ScrollFade = class {
+  constructor(host, parts, indicator) {
+    this.host = host;
+    this.parts = parts;
+    this.indicator = indicator;
+    /** Each followed part with the children whose size it watches. */
+    this.followed = /* @__PURE__ */ new Map();
+    this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const part = this.followed.has(target) ? target : target.parentElement;
+        if (part && this.followed.has(part)) {
+          markFade(part);
+        }
+      }
+    });
+    host.addController(this);
+  }
+  hostConnected() {
+    if (this.host.hasUpdated) {
+      this.follow();
+    }
+  }
+  hostUpdated() {
+    if (this.host.isConnected) {
+      this.follow();
+    }
+  }
+  hostDisconnected() {
+    for (const part of [...this.followed.keys()]) {
+      this.forget(part);
+    }
+  }
+  follow() {
+    const indicator = this.indicator();
+    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
+    for (const part of [...this.followed.keys()]) {
+      if (!now.has(part)) {
+        this.forget(part);
+      }
+    }
+    for (const part of now) {
+      if (!this.followed.has(part)) {
+        part.addEventListener("scroll", onScroll, { passive: true });
+        this.resized?.observe(part);
+      }
+      part.classList.add("fades");
+      part.classList.toggle("scroll-hidden", indicator === "fade");
+      const before = this.followed.get(part) ?? [];
+      const children = [...part.children];
+      before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
+      children.filter((child) => !before.includes(child)).forEach((child) => this.resized?.observe(child));
+      this.followed.set(part, children);
+      markFade(part);
+    }
+  }
+  forget(part) {
+    this.followed.get(part)?.forEach((child) => this.resized?.unobserve(child));
+    this.followed.delete(part);
+    part.removeEventListener("scroll", onScroll);
+    this.resized?.unobserve(part);
+    part.classList.remove("fades", "fade-top", "fade-bottom", "scroll-hidden");
+  }
+};
+
 // src/glyph.ts
 function glyphOffset(glyph, viewBox) {
   return {
@@ -1827,6 +1743,316 @@ function centreIcon(icon) {
   const { x: x2, y: y3 } = glyphOffset(glyph, viewBox);
   icon.style.translate = `${x2}% ${y3}%`;
   return true;
+}
+
+// src/list-size.ts
+var ROW_PX = 56;
+var ROW_GAP_PX = 8;
+var DEFAULT_LIST_ROWS = 4;
+var REMOVED_OPTIONS = ["height_mode", "max_height", "row_step", "scroll_indicator"];
+function removedOptions(config) {
+  return REMOVED_OPTIONS.filter((name) => name in config);
+}
+function rowsHeight(rows) {
+  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
+}
+function rowsOf(height) {
+  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
+}
+function validRows(config, minRows) {
+  const rows = config.rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= minRows;
+}
+function validHeight(config, minRows) {
+  const height = config.height;
+  return height === void 0 || height === null || typeof height === "number" && height >= rowsHeight(minRows);
+}
+function layoutRows(config) {
+  return config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+}
+function wholeRows(height) {
+  return rowsHeight(rowsOf(height));
+}
+function listHeight(config) {
+  return (config.list_rows ?? DEFAULT_LIST_ROWS) * (ROW_PX + ROW_GAP_PX);
+}
+function ownHeight(config) {
+  if (typeof config.rows === "number") {
+    return rowsHeight(config.rows);
+  }
+  return typeof config.height === "number" ? config.height : void 0;
+}
+function gridRows(config) {
+  const height = ownHeight(config);
+  return height === void 0 ? void 0 : rowsOf(height);
+}
+function heightStyle(config, layout) {
+  if (layout === "grid" && typeof layoutRows(config) === "number") {
+    return "height: 100%";
+  }
+  const height = ownHeight(config);
+  return height === void 0 ? "" : `height: ${height}px`;
+}
+function cardSize(config, rest = 2) {
+  const set = layoutRows(config);
+  const held = typeof set === "number" ? rowsHeight(set) : ownHeight(config);
+  return Math.ceil((held ?? wholeRows(listHeight(config) + rest * (ROW_PX + ROW_GAP_PX))) / 50);
+}
+
+// src/look.ts
+var lookHeader = /* @__PURE__ */ (() => i`
+    .look-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        min-width: 0;
+    }
+
+    .look-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 400;
+        color: var(--primary-text-color);
+    }
+
+    /* Flex boxes without a line height: an inline icon's line box sits it below the disc's centre. */
+    .look-disc {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--look-state, var(--secondary-text-color)) 16%, transparent);
+        color: var(--look-state, var(--state-icon-color, var(--secondary-text-color)));
+        --mdc-icon-size: 20px;
+    }
+
+    .look-disc ha-icon {
+        display: flex;
+    }
+
+    /* The title's 24 px line ends 4 px above the row's end, so this line starts 2 px under it. */
+    .look-sub {
+        flex: none;
+        min-width: 0;
+        margin-top: -2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    /* Indented to the title: the disc and the gap. */
+    .look-header:has(.look-disc) + .look-sub {
+        padding-inline-start: 40px;
+    }
+`)();
+var lookScroll = /* @__PURE__ */ (() => i`
+    .look-scroll {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        scrollbar-color: auto;
+        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
+        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+    }
+
+    .look-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb:hover {
+        background: var(--secondary-text-color);
+    }
+
+    /* While a fold slides, set by the card on an ancestor, the thumb would change size on every frame. */
+    .look-sliding .look-scroll::-webkit-scrollbar-thumb {
+        background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .look-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
+        }
+    }
+`)();
+function markBar(host, scroller) {
+  host.style.setProperty("--look-bar", `${scroller ? scroller.offsetWidth - scroller.clientWidth : 0}px`);
+}
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
+    .look-line-iconic .look-line-label {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+`)();
+function lineRest(parts, fit) {
+  const icon = (part) => {
+    const title = part.title ?? part.long ?? "";
+    return b2`<ha-icon
+            class="look-rest-icon ${part.tone ?? ""}"
+            icon=${part.icon ?? ""}
+            title=${title}
+            aria-label=${title}
+        ></ha-icon>`;
+  };
+  const worded = parts.filter((part) => part.long);
+  return b2`<span class="look-line-rest">
+        <span class="look-rest-long" aria-hidden=${fit.rest === "words" ? "false" : "true"}
+            >${parts.filter((part) => !part.long && part.icon).map(icon)}${worded.map(
+    (part, index) => b2`${index ? " \xB7 " : ""}<span class=${part.tone ?? ""} title=${part.title ?? A}>${part.long}</span>`
+  )}</span
+        >
+        <span class="look-rest-short" aria-hidden=${fit.rest === "icons" ? "false" : "true"}>
+            ${parts.filter((part) => part.icon && !part.minor).map(
+    (part) => part.long || part.short !== void 0 ? b2`<span
+                              class="look-rest-item ${part.tone ?? ""}"
+                              title=${part.title ?? part.long ?? ""}
+                              aria-label=${part.title ?? part.long ?? ""}
+                              ><ha-icon icon=${part.icon}></ha-icon>${part.short ?? A}</span
+                          >` : icon(part)
+  )}
+        </span>
+    </span>`;
+}
+var SLACK_PX = 0.01;
+var LABEL_ROOM_PX = 24;
+function measureLine(root, drawn) {
+  const cut = (part) => !!part && part.scrollWidth > part.clientWidth + SLACK_PX;
+  const empty2 = (part) => !part || !part.textContent?.trim() && !part.childElementCount;
+  const main = root.querySelector(".look-line-main");
+  const text = root.querySelector(".look-line-label");
+  let label = true;
+  if (text && main) {
+    if (drawn.label) {
+      label = !cut(main);
+    } else {
+      const free = root.querySelector(".look-line-rest")?.clientWidth ?? 0;
+      label = !cut(main) && free >= text.offsetWidth + LABEL_ROOM_PX;
+    }
+  }
+  const long = root.querySelector(".look-rest-long");
+  const short = root.querySelector(".look-rest-short");
+  const rest = empty2(long) || !cut(long) ? "words" : !empty2(short) && !cut(short) ? "icons" : "none";
+  return { rest, label };
+}
+
+// src/summary.ts
+function summaryOf(network) {
+  const { devices, cutOff } = network;
+  const unknown = devices.filter((device) => device.status === "unknown").length;
+  if (cutOff.length) {
+    const times = cutOff.flatMap((gateway) => gateway.nodes).map((node) => node.since).filter((since) => since !== void 0);
+    return { kind: "cut", gateways: cutOff, ...times.length ? { since: Math.max(...times) } : {}, unknown };
+  }
+  const down = devices.filter((device) => device.status === "down");
+  if (down.length) return { kind: "down", devices: down };
+  if (unknown) return { kind: "unknown", unknown, count: devices.length };
+  return { kind: "up", count: devices.length };
+}
+function levelOf(summary) {
+  return summary.kind === "cut" || summary.kind === "down" ? "down" : summary.kind;
+}
+function shortName(device) {
+  return device.label || device.name;
 }
 
 // src/network-devices-card.ts
@@ -1845,8 +2071,17 @@ registry.customCards.push({
   documentationURL: "https://github.com/jesmak/network-devices-card",
   preview: true
 });
-var MINIMUM_PX = 26 + 46 + 10 + 21 + 4 + 38;
+var MIN_ROWS = 3;
+var NARROW_PX = 400;
+var ROW_WITH_GAP_PX = 64;
+var SLACK_PX2 = 0.01;
 var px = (value) => parseFloat(value) || 0;
+function hasPopovers() {
+  return "showPopover" in HTMLElement.prototype;
+}
+function drawnScale(element) {
+  return element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth || 1 : 1;
+}
 function wrappedLines(boxes) {
   let lines = 0;
   let bottom = -Infinity;
@@ -1856,7 +2091,6 @@ function wrappedLines(boxes) {
   }
   return lines;
 }
-var CARD_PARTS = [".hd", ".box", ".list", ".empty"].map((part) => `:scope > ${part}`).join(", ");
 function wellFormed(config) {
   const text = (value) => value === void 0 || typeof value === "string";
   const device = (value, via) => {
@@ -1864,7 +2098,7 @@ function wellFormed(config) {
     return Boolean(entry) && typeof entry === "object" && typeof entry.entity === "string" && text(entry.icon) && text(entry.label) && text(entry.name) && (via ? text(entry.via) : entry.via === void 0);
   };
   const list = (value, each) => value === void 0 || Array.isArray(value) && value.every(each);
-  return Boolean(config) && text(config.title) && list(
+  return Boolean(config) && text(config.title) && (config.hide_scrollbar == null || typeof config.hide_scrollbar === "boolean") && list(
     config.gateways,
     (gateway) => Boolean(gateway) && typeof gateway === "object" && typeof gateway.id === "string" && ["name", "entity", "icon", "label", "via"].every((key) => text(gateway[key])) && list(gateway.nodes, (node) => device(node, false))
   ) && list(
@@ -1875,17 +2109,31 @@ function wellFormed(config) {
 var NetworkDevicesCard = class extends i4 {
   constructor() {
     super();
+    this.narrow = false;
     this.filled = 0;
     this.share = 0;
     this.lines = 0;
+    this.lineFit = { rest: "words", label: true };
     this.tileLines = 0;
     this.network = { gateways: [], groups: [], devices: [], cutOff: [] };
     this.watched = [];
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
+    this.hidePopup = () => this.renderRoot.querySelector(".popup")?.hidePopover();
+    /**
+     * A click outside closes the popup before the click itself arrives. One on the popup's own tile would open it again,
+     * so that tile is remembered until the click is over.
+     */
+    this.popupToggled = (event) => {
+      if (event.newState !== "closed") return;
+      window.removeEventListener("scroll", this.hidePopup, true);
+      this.dismissed = this.open;
+      this.open = void 0;
+      setTimeout(() => this.dismissed = void 0);
+    };
     new ScrollFade(
       this,
-      () => this.heightStyle() ? this.renderRoot.querySelectorAll(".list") : [],
-      () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
+      () => this.held() ? this.renderRoot.querySelectorAll(".list") : [],
+      () => this.config?.hide_scrollbar === true ? "fade" : "both"
     );
   }
   static getConfigElement() {
@@ -1897,21 +2145,28 @@ var NetworkDevicesCard = class extends i4 {
     return entities.length ? { groups: [{ devices: entities }] } : {};
   }
   setConfig(config) {
-    if (!wellFormed(config)) throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+    const language = browserLanguage();
+    if (!wellFormed(config)) throw new Error(translate(language, "common.invalid_configuration"));
+    const removed = removedOptions(config);
+    if (removed.length) throw new Error(this.format(translate(language, "common.removed_options"), { options: removed.join(", ") }));
+    if (config.layout != null && !LAYOUTS.includes(config.layout)) throw new Error(translate(language, "common.invalid_layout"));
+    if (!validRows(config, MIN_ROWS)) throw new Error(this.format(translate(language, "common.invalid_rows"), { min: MIN_ROWS }));
+    if (!validHeight(config, MIN_ROWS)) {
+      throw new Error(this.format(translate(language, "common.invalid_height"), { min: rowsHeight(MIN_ROWS) }));
+    }
     const fault = faultOf(config);
-    if (fault) throw new Error(this.format(translate(browserLanguage(), fault.key), fault.values ?? {}));
-    if (!validHeight(config)) throw new Error(translate(browserLanguage(), "common.invalid_height"));
-    if (!validRowStep(config)) throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
-    if (!validScrollIndicator(config)) throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+    if (fault) throw new Error(this.format(translate(language, fault.key), fault.values ?? {}));
     this.config = { ...config };
     this.watched = watchedOf(this.config);
   }
   getCardSize() {
-    const lines = (this.config?.gateways?.length ? 1 : 0) + (this.config?.groups ?? []).length;
-    return heightCardSize(this.config ?? {}, 1 + lines, MINIMUM_PX);
+    return this.isLine() ? 2 : cardSize(this.config ?? {});
   }
+  /** With no rows or height of its own the card follows its content, which the layout tab calls automatic. */
   getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: "auto", min_rows: gridMinRows(MINIMUM_PX) };
+    if (this.isLine()) return { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 };
+    const rows = gridRows(this.config ?? {});
+    return { columns: 12, min_columns: 6, min_rows: MIN_ROWS, ...rows === void 0 ? {} : { rows } };
   }
   connectedCallback() {
     super.connectedCallback();
@@ -1924,6 +2179,9 @@ var NetworkDevicesCard = class extends i4 {
     window.clearTimeout(this.iconTimer);
     this.resizes?.disconnect();
     cancelAnimationFrame(this.frame ?? 0);
+    window.removeEventListener("scroll", this.hidePopup, true);
+    this.open = void 0;
+    this.dismissed = void 0;
   }
   shouldUpdate(changed) {
     if (changed.size > 1 || !changed.has("hass")) return true;
@@ -1935,18 +2193,41 @@ var NetworkDevicesCard = class extends i4 {
     if (this.hass && this.config) this.network = networkOf(this.hass, this.config);
   }
   updated() {
+    if (!this.isConnected) return;
     const card = this.renderRoot.querySelector("ha-card");
     if (card) this.resizes?.observe(card);
     this.measureSoon();
   }
+  isLine() {
+    return this.config?.layout === "line";
+  }
+  held() {
+    return !this.isLine() && heightStyle(this.config ?? {}, this.layout) !== "";
+  }
   measureSoon() {
     cancelAnimationFrame(this.frame ?? 0);
     this.frame = requestAnimationFrame(() => {
+      const card = this.renderRoot.querySelector("ha-card");
+      const width = card?.offsetWidth ?? 0;
+      if (width > 0 && width < NARROW_PX !== this.narrow) {
+        this.narrow = !this.narrow;
+        return;
+      }
+      this.centreIcons();
+      if (this.isLine()) {
+        this.fitLine();
+        return;
+      }
+      markBar(this, this.renderRoot.querySelector(".look-scroll"));
       this.fitMeshes();
       this.countLines();
       this.fillRows();
-      this.centreIcons();
     });
+  }
+  /** Measures the line, as `measureLine()` says. */
+  fitLine() {
+    const fit = measureLine(this.renderRoot, this.lineFit);
+    if (fit.rest !== this.lineFit.rest || fit.label !== this.lineFit.label) this.lineFit = fit;
   }
   /** Home Assistant loads icons on its own time, so those not there yet are tried again for a few seconds. */
   centreIcons(tries = 25) {
@@ -1962,8 +2243,8 @@ var NetworkDevicesCard = class extends i4 {
     const meshes = [...this.renderRoot.querySelectorAll(".mesh")];
     for (const mesh of meshes) mesh.style.maxWidth = "";
     const widths = meshes.map((mesh) => {
-      const scale = mesh.offsetWidth ? drawnScale(mesh) : 0;
-      if (!scale) return 0;
+      if (!mesh.offsetWidth) return 0;
+      const scale = drawnScale(mesh);
       const style = getComputedStyle(mesh);
       const parts = [...mesh.querySelectorAll(".mesh-name, .tile")].map((part) => part.getBoundingClientRect().right);
       const content = (Math.max(...parts) - mesh.getBoundingClientRect().left) / scale;
@@ -1986,112 +2267,176 @@ var NetworkDevicesCard = class extends i4 {
     );
   }
   /**
-   * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
-   * with `row_step: half`, up to the limit of a card that grows up to one. Then every line of tiles grows by the same
-   * amount to fill them, so the room left over never gathers into one gap. A card held to a height grows its lines the
-   * same way to fill it, and scrolls when its tiles need more.
+   * Following its content in a sections view, the card ends on a whole row, so the cards under it stay on the rows. Held
+   * to rows or a height, it is that tall and its groups scroll. Either way the room left over, less than a row, is shared
+   * between the lines of tiles, so it never gathers into one gap. A held card with a row or more to spare leaves it under
+   * its groups.
    */
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
-    if (!card || !card.clientWidth) return;
-    const scale = drawnScale(card);
-    const limit = fillLimit(this.config ?? {}, this.layout, MINIMUM_PX);
-    const held = !limit && Boolean(this.heightStyle());
-    if (!limit && !held) {
+    const list = card?.querySelector(":scope > .list");
+    if (!card || !card.offsetWidth) return;
+    const held = this.held();
+    if (!held && this.layout !== "grid") {
       if (this.filled) this.filled = 0;
       if (this.share) this.share = 0;
       return;
     }
+    const scale = drawnScale(card);
     const style = getComputedStyle(card);
-    let content = px(style.borderTopWidth) + px(style.borderBottomWidth) + px(style.paddingTop) + px(style.paddingBottom);
-    const parts = [...card.querySelectorAll(CARD_PARTS)];
-    for (const part of parts) {
-      const partStyle = getComputedStyle(part);
-      const inner = part.classList.contains("list") ? part.firstElementChild : part;
-      content += px(partStyle.marginTop) + (inner?.getBoundingClientRect().height ?? 0) / scale + px(partStyle.marginBottom);
-    }
-    content += Math.max(0, parts.length - 1) * px(style.rowGap);
-    content -= this.share * this.lines;
+    const top = card.getBoundingClientRect().top;
+    const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
+    const end = list ? list.firstElementChild ?? list : card.querySelector(":scope > .message");
+    const bottom = end ? end.getBoundingClientRect().bottom : top;
+    const content = (bottom - top) / scale + foot - (list ? this.share * this.lines : 0);
     const lines = this.tileLines;
-    const filled = held ? 0 : filledHeight(content, this.config ?? {}, limit);
-    const spare = spareRoom(held ? card.getBoundingClientRect().height / scale : filled, content);
-    const share = lines ? spare / lines : 0;
+    const filled = held ? 0 : wholeRows(content - SLACK_PX2);
+    let spare = held ? card.offsetHeight - content : filled - content;
+    if (held && spare >= ROW_WITH_GAP_PX) spare = 0;
     if (filled !== this.filled) this.filled = filled;
-    if (share !== this.share) this.share = share;
+    const share = lines && spare > 0 ? spare / lines : 0;
+    if (Math.abs(share - this.share) > SLACK_PX2) this.share = share;
     if (lines !== this.lines) this.lines = lines;
-  }
-  heightStyle() {
-    return heightStyle(this.config ?? {}, this.layout, MINIMUM_PX);
-  }
-  cardStyle() {
-    const style = filledStyle(this.config ?? {}, this.layout, MINIMUM_PX, this.filled);
-    return [style, this.share ? `--ndc-line-share: ${this.share}px` : ""].filter(Boolean).join("; ");
   }
   render() {
     if (!this.config || !this.hass) return A;
+    const summary = summaryOf(this.network);
+    if (this.isLine()) return this.renderLine(summary);
     const { gateways, groups, devices } = this.network;
-    const held = Boolean(this.heightStyle());
-    return b2`<ha-card class=${held ? "held" : ""} style=${this.cardStyle()}>
-            ${this.header()} ${this.box()}
-            ${devices.length ? b2`<div class="list">
-                          <div class="list-body">
-                              ${this.gatewayLine(gateways.filter((gateway) => gateway.nodes.length))}
-                              ${groups.map((group) => this.groupLine(group))}
+    const classes = [this.held() ? "held" : "follows", this.narrow ? "narrow" : ""].filter(Boolean).join(" ");
+    const share = this.share ? `--ndc-line-share: ${this.share}px` : "";
+    const filled = this.filled && !this.held() ? `min-height: ${this.filled}px` : "";
+    const style = [heightStyle(this.config, this.layout), filled, share].filter(Boolean).join("; ");
+    return b2`<ha-card class=${classes} style=${style}>
+            ${this.header(summary)}
+            ${devices.length ? b2`<div class="list look-scroll">
+                          <div class="groups">
+                              ${this.gatewayPanel(gateways.filter((gateway) => gateway.nodes.length))}
+                              ${groups.map((group, index) => this.groupPanel(group, index))}
                           </div>
-                      </div>` : b2`<div class="empty">${this.text("common.no_devices")}</div>`}
+                      </div>` : b2`<div class="message">${this.text("common.no_devices")}</div>`}
+            ${this.popup()}
         </ha-card>`;
   }
-  /** The title, and in a few words whether everything answers. */
-  header() {
-    const { devices, cutOff } = this.network;
-    const down = devices.filter((device) => device.status === "down").length;
-    const unknown = devices.filter((device) => device.status === "unknown").length;
-    const values = { count: devices.length, down, unknown };
-    const [summary, level] = cutOff.length ? [this.format(this.text("card.cut_off"), { names: cutOff.map((gateway) => gateway.name).join(", ") }), "down"] : down ? [this.format(this.text("card.summary_down"), values), "down"] : unknown ? [this.format(this.text("card.summary_unknown"), values), "unknown"] : [this.count("card.summary_up", devices.length), "up"];
+  /** The title or none, a space being none in the editor. */
+  cardTitle() {
     const title = this.config.title ?? this.text("common.title");
-    return b2`<div class="hd">
-            ${this.icon(level === "down" ? "mdi:lan-disconnect" : "mdi:check-network-outline", `hd-icon ${level}`)}
-            ${title ? b2`<div class="hd-title" title=${title}>${title}</div>` : A}
-            ${devices.length ? b2`<div class="hd-summary ${level}" title=${summary}>${summary}</div>` : A}
-        </div>`;
+    return title.trim();
   }
-  /** The device tapped, or else the devices that don't answer and for how long, and how many can't be known. */
-  box() {
-    const { devices } = this.network;
-    const chosen = devices.find((device) => device.key === this.selected);
-    if (chosen) {
-      return b2`<div class="box">
-                <div class="box-line">
-                    <button class="box-name" @click=${() => this.moreInfo(chosen.entity)}>${chosen.name}</button> ·
-                    <span class=${chosen.status}>${this.statusText(chosen)}</span>
-                </div>
-                ${chosen.behind ? b2`<div class="box-sub">${this.format(this.text("card.behind"), { name: chosen.behind })}</div>` : A}
-            </div>`;
+  /** The header row, with the state's disc, the title and the pill, and under it the line that says it in words. */
+  header(summary) {
+    const level = levelOf(summary);
+    const title = this.cardTitle();
+    const devices = this.network.devices.length;
+    const words = devices ? this.words(summary) : A;
+    const plain = devices ? this.wordsText(summary) : "";
+    return b2`<div class="look-header">
+                ${this.disc(level)}
+                ${title ? b2`<div class="look-title" title=${title}>${title}</div>` : b2`<div class="look-title untitled" title=${plain}>${words}</div>`}
+                ${devices ? this.pill(summary) : A}
+            </div>
+            ${title && devices ? b2`<div class="look-sub" title=${plain}>${words}</div>` : A}`;
+  }
+  disc(level) {
+    const icon = level === "down" ? "mdi:lan-disconnect" : level === "unknown" ? "mdi:help-network-outline" : "mdi:check-network-outline";
+    return b2`<span class="look-disc ${level}">${this.icon(icon)}</span>`;
+  }
+  /** The count at the header's right: all of them, the ones that don't answer, or the gateway cut off. */
+  pill(summary) {
+    const [text, tone] = summary.kind === "cut" ? [this.format(this.text("card.cut_off"), { names: summary.gateways.map((gateway) => gateway.name).join(", ") }), "down"] : summary.kind === "down" ? [this.count("card.group_down", summary.devices.length), "down"] : summary.kind === "unknown" ? [this.format(this.text("card.summary_unknown"), { unknown: summary.unknown, count: summary.count }), ""] : [`${summary.count}/${summary.count}`, ""];
+    return b2`<span class="pill ${tone}" title=${text}>${text}</span>`;
+  }
+  /** What the header says in words, the names of what doesn't answer in the error colour. */
+  words(summary) {
+    switch (summary.kind) {
+      case "cut": {
+        const gateway = summary.gateways.map((item) => item.name).join(", ");
+        return b2`<span class="down">${gateway}</span> ${this.downFor(summary.since)}${this.unknownAfter(summary.unknown)}`;
+      }
+      case "down":
+        if (summary.devices.length === 1) {
+          const device = summary.devices[0];
+          return b2`<span class="down">${device.name}</span> ${this.downFor(device.since)}`;
+        }
+        return b2`${summary.devices.map(
+          (device, index) => b2`${index ? ", " : ""}<span class="down">${shortName(device)}</span>${this.since(device.since, " ")}`
+        )}`;
+      case "unknown":
+        return b2`${this.count("card.unknown", summary.unknown)}`;
+      default:
+        return b2`${this.count("card.all_answer", summary.count)}`;
     }
-    const down = devices.filter((device) => device.status === "down");
-    const unknown = devices.filter((device) => device.status === "unknown").length;
-    if (!down.length && !unknown) return A;
-    return b2`<div class="box">
-            ${down.map(
-      (device) => b2`<div class="box-line" title=${`${device.name} \xB7 ${this.statusText(device)}`}>
-                        <button class="box-name down" @click=${() => this.moreInfo(device.entity)}>${device.name}</button>
-                        ${this.statusText(device)}
-                    </div>`
-    )}
-            ${unknown ? b2`<div class="box-sub">${this.count("card.unknown", unknown)}</div>` : A}
-        </div>`;
   }
-  statusText(device) {
-    if (device.status === "up") return this.text("card.up");
-    if (device.status === "unknown") return this.text("card.state_unknown");
-    return device.since === void 0 ? this.text("card.down") : this.format(this.text("card.down_for"), { time: this.duration(Date.now() - device.since) });
+  /** The same words as plain text, for the tooltip. */
+  wordsText(summary) {
+    switch (summary.kind) {
+      case "cut":
+        return `${summary.gateways.map((item) => item.name).join(", ")} ${this.downFor(summary.since)}${this.unknownAfter(summary.unknown)}`;
+      case "down":
+        return summary.devices.length === 1 ? `${summary.devices[0].name} ${this.downFor(summary.devices[0].since)}` : summary.devices.map((device) => `${shortName(device)}${this.since(device.since, " ")}`).join(", ");
+      case "unknown":
+        return this.count("card.unknown", summary.unknown);
+      default:
+        return this.count("card.all_answer", summary.count);
+    }
+  }
+  /** How many devices can't be known, after the gateway cut off, or nothing when nothing is behind it. */
+  unknownAfter(unknown) {
+    return unknown ? ` \xB7 ${this.count("card.unknown", unknown)}` : "";
+  }
+  /** "not answering for 26 min", or without a time "not answering". */
+  downFor(since) {
+    return since === void 0 ? this.text("card.down") : this.format(this.text("card.down_for"), { time: this.duration(Date.now() - since) });
+  }
+  /** How long since, after `before`, or nothing without a time. */
+  since(since, before = "") {
+    return since === void 0 ? "" : `${before}${this.duration(Date.now() - since)}`;
+  }
+  /** The line layout: the state's disc, the most pressing thing in words, and the rest after it. */
+  renderLine(summary) {
+    const level = levelOf(summary);
+    let main;
+    let parts = [];
+    switch (summary.kind) {
+      case "cut": {
+        main = this.format(this.text("card.cut_off"), { names: summary.gateways.map((gateway) => gateway.name).join(", ") });
+        parts = [
+          ...summary.unknown ? [{ long: this.count("card.unknown", summary.unknown), short: summary.unknown, icon: "mdi:help-network-outline" }] : [],
+          ...summary.since === void 0 ? [] : [{ long: this.since(summary.since), short: this.since(summary.since), icon: "mdi:clock-outline", minor: true }]
+        ];
+        break;
+      }
+      case "down":
+        if (summary.devices.length === 1) {
+          const device = summary.devices[0];
+          main = this.format(this.text("card.line_down_device"), { name: shortName(device) });
+          if (device.since !== void 0) {
+            parts = [{ long: this.since(device.since), short: this.since(device.since), icon: "mdi:clock-outline" }];
+          }
+        } else {
+          main = this.count("card.line_down", summary.devices.length);
+          parts = [{ long: summary.devices.map(shortName).join(", ") }];
+        }
+        break;
+      case "unknown":
+        main = this.format(this.text("card.summary_unknown"), { unknown: summary.unknown, count: summary.count });
+        break;
+      default:
+        main = this.network.devices.length ? this.count("card.summary_up", summary.count) : this.text("common.no_devices");
+    }
+    const classes = ["as-line", "look-line", `look-fit-${this.lineFit.rest}`];
+    return b2`<ha-card class=${classes.join(" ")}>
+            ${this.network.devices.length ? this.disc(level) : A}
+            <span class="look-line-main ${level}" title=${main}>${main}</span>
+            ${lineRest(parts, this.lineFit)}
+        </ha-card>`;
   }
   /** The gateways in their order, a mesh framed with its name, and an arrow where one sits behind the one before it. */
-  gatewayLine(gateways) {
+  gatewayPanel(gateways) {
     if (!gateways.length) return A;
     const cutOff = new Set(this.network.cutOff);
-    return b2`<div class="line">
-            <div class="line-head"><span>${this.text("card.connections")}</span></div>
+    return b2`<section class="panel">
+            <div class="panel-head"><span class="panel-name">${this.text("card.connections")}</span></div>
             <div class="tiles">
                 ${gateways.map((gateway) => {
       const own = gateway.mesh ? b2`<span class="mesh ${cutOff.has(gateway) ? "down" : ""}">
@@ -2101,30 +2446,110 @@ var NetworkDevicesCard = class extends i4 {
       return gateway.chained ? b2`<span class="hop"><ha-icon class="arrow" icon="mdi:chevron-right"></ha-icon>${own}</span>` : own;
     })}
             </div>
-        </div>`;
+        </section>`;
   }
-  groupLine(group) {
+  /** A named group is a panel with its name and how many of its devices don't answer. One without a name is its tiles. */
+  groupPanel(group, index) {
     if (!group.devices.length) return A;
+    const tiles = b2`<div class="tiles">${group.devices.map((device) => this.tile(device))}</div>`;
+    if (!group.name) return b2`<div class="bare" data-group=${index}>${tiles}</div>`;
     const down = group.devices.filter((device) => device.status === "down").length;
-    return b2`<div class="line">
-            ${group.name ? b2`<div class="line-head">
-                          <span class="line-name" title=${group.name}>${group.name}</span>
-                          ${down ? b2`<span class="down">${this.count("card.group_down", down)}</span>` : A}
-                      </div>` : A}
-            <div class="tiles">${group.devices.map((device) => this.tile(device))}</div>
-        </div>`;
+    return b2`<section class="panel" data-group=${index}>
+            <div class="panel-head">
+                <span class="panel-name" title=${group.name}>${group.name}</span>
+                ${down ? b2`<span class="pill down">${this.count("card.group_down", down)}</span>` : A}
+            </div>
+            ${tiles}
+        </section>`;
   }
   tile(device) {
-    const chosen = device.key === this.selected;
+    const open = device.key === this.open;
     return b2`<button
-            class="tile ${device.status} ${chosen ? "chosen" : ""}"
+            class="tile ${device.status} ${device.label ? "" : "bare-icon"}"
             title=${device.name}
             aria-label=${`${device.name}, ${this.statusText(device)}`}
-            aria-pressed=${chosen ? "true" : "false"}
-            @click=${() => this.selected = chosen ? void 0 : device.key}
+            aria-haspopup=${hasPopovers() ? "dialog" : A}
+            aria-expanded=${hasPopovers() ? open ? "true" : "false" : A}
+            @click=${(event) => this.tapped(device, event.currentTarget)}
         >
             ${this.icon(device.icon)}${device.label ? b2`<span class="label">${device.label}</span>` : A}
         </button>`;
+  }
+  /** A tile opens its device's popup, or without the Popover API its more-info. */
+  tapped(device, tile) {
+    if (!hasPopovers()) {
+      this.moreInfo(device.entity);
+      return;
+    }
+    void this.showPopup(device.key, tile);
+  }
+  statusText(device) {
+    if (device.status === "up") return this.text("card.up");
+    if (device.status === "unknown") return this.text("card.state_unknown");
+    return this.downFor(device.since);
+  }
+  /** The open device's popup: its name, its status and for how long, its gateway, and a button to its more-info. */
+  popup() {
+    if (!hasPopovers()) return A;
+    const device = this.open ? this.network.devices.find((item) => item.key === this.open) : void 0;
+    const close = this.text("card.close");
+    const status = device ? device.status === "up" ? this.text("card.popup_up") : device.status === "unknown" ? this.text("card.popup_unknown") : device.since === void 0 ? this.text("card.popup_down") : this.format(this.text("card.popup_down_for"), { time: this.duration(Date.now() - device.since) }) : "";
+    return b2`<div
+            class="popup"
+            popover="auto"
+            role="dialog"
+            aria-label=${device?.name ?? A}
+            @beforetoggle=${this.popupToggled}
+        >
+            ${device ? b2`<div class="popup-title">
+                              <span class="look-disc ${device.status}">${this.icon(device.icon)}</span>
+                              <span class="popup-name">${device.name}</span>
+                              <button class="close" title=${close} aria-label=${close} @click=${this.hidePopup}>
+                                  <ha-icon icon="mdi:close"></ha-icon>
+                              </button>
+                          </div>
+                          <div class="popup-status ${device.status}">${status}</div>
+                          ${device.behind ? b2`<div class="popup-gateway">
+                                        ${this.format(this.text("card.gateway"), { name: device.behind })}
+                                    </div>` : A}
+                          <button class="more" @click=${() => this.moreInfoFromPopup(device.entity)}>
+                              ${this.text("card.show_details")}
+                          </button>` : A}
+        </div>`;
+  }
+  /**
+   * Opens a device's popup under its tile, or over it when there is no room under, centred on the tile and kept on the
+   * card. It is in the top layer, so a held card doesn't clip it and nothing in the card moves.
+   */
+  async showPopup(key, tile) {
+    if (this.dismissed === key) return;
+    if (this.open === key) {
+      this.hidePopup();
+      return;
+    }
+    const showing = this.open !== void 0;
+    this.open = key;
+    await this.updateComplete;
+    const popup = this.renderRoot.querySelector(".popup");
+    const card = this.renderRoot.querySelector("ha-card");
+    if (!popup || !card) return;
+    if (!showing) popup.showPopover();
+    const margin = 8;
+    const at = tile.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    const width = Math.min(box.width - 24, 300);
+    popup.style.width = `${width}px`;
+    const centred = at.left + at.width / 2 - width / 2;
+    const left = Math.max(box.left + 12, Math.min(centred, box.right - 12 - width));
+    popup.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - width - margin))}px`;
+    const height = popup.offsetHeight;
+    const under = at.bottom + 6;
+    popup.style.top = `${under + height > window.innerHeight - margin ? Math.max(margin, at.top - height - 6) : under}px`;
+    window.addEventListener("scroll", this.hidePopup, { capture: true, passive: true });
+  }
+  moreInfoFromPopup(entityId) {
+    this.hidePopup();
+    this.moreInfo(entityId);
   }
   /** An icon centred by its glyph. A changed icon is a new element, so a glyph is never measured from the icon before it. */
   icon(icon, classes = "") {
@@ -2155,6 +2580,9 @@ var NetworkDevicesCard = class extends i4 {
   }
   static get styles() {
     return [
+      lookHeader,
+      lookScroll,
+      lookLine,
       fadeStyles,
       i`
                 :host {
@@ -2164,31 +2592,44 @@ var NetworkDevicesCard = class extends i4 {
                     /* What each line of tiles grows by to fill the card's rows, above and below it. */
                     --ndc-line-share: 0px;
                 }
+
                 ha-card {
                     display: flex;
                     flex-direction: column;
-                    gap: 10px;
-                    padding: 12px;
+                    gap: 12px;
+                    padding: 16px;
                     box-sizing: border-box;
                     transition: none;
-                    container-type: inline-size;
-                    justify-content: space-between;
                 }
+
+                ha-card.narrow {
+                    padding: 12px;
+                    --look-pad: 12px;
+                }
+
+                /* The header row and the line under it are one part, so the line sits 2 px under the title. */
+                .look-header + .look-sub {
+                    margin-top: -14px;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+
                 ha-card.held .list {
                     flex: 1 1 0;
                     min-height: 0;
-                    overflow-y: auto;
-                    scrollbar-width: thin;
-                    scrollbar-gutter: stable;
                 }
-                ha-card.held .list-body {
-                    padding-right: 6px;
+
+                ha-card.follows .list {
+                    overflow: visible;
                 }
-                .list-body {
+
+                .groups {
                     display: flex;
                     flex-direction: column;
                     gap: 10px;
                 }
+
                 button {
                     font: inherit;
                     color: inherit;
@@ -2198,111 +2639,87 @@ var NetworkDevicesCard = class extends i4 {
                     cursor: pointer;
                     text-align: inherit;
                 }
-                /* The summary goes under the title when the two don't fit side by side. */
-                .hd {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    gap: 2px 8px;
-                    min-width: 0;
+
+                .look-disc.up {
+                    --look-state: var(--ndc-up);
                 }
-                .hd-icon {
-                    flex: none;
-                    --mdc-icon-size: 20px;
-                    line-height: 0;
+
+                .look-disc.down {
+                    --look-state: var(--ndc-down);
                 }
-                .hd-title {
-                    flex: 0 1 auto;
-                    min-width: 0;
-                    max-width: calc(100% - 28px);
+
+                .look-disc.unknown {
+                    --look-state: var(--ndc-unknown);
+                }
+
+                .look-title.untitled {
                     font-size: 16px;
-                    font-weight: 500;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
                 }
-                .hd-summary {
-                    flex: 0 1 auto;
-                    min-width: 0;
-                    max-width: 100%;
-                    margin-left: auto;
-                    font-size: 13px;
-                    color: var(--secondary-text-color);
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .up {
-                    color: var(--ndc-up);
-                }
+
                 .down {
                     color: var(--ndc-down);
                 }
-                .unknown {
-                    color: var(--ndc-unknown);
-                }
-                .hd-summary.up {
-                    color: var(--secondary-text-color);
-                }
-                .empty {
-                    color: var(--secondary-text-color);
-                    text-align: center;
-                }
-                .box {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 2px;
-                    padding: 8px 10px;
-                    border-radius: 10px;
-                    background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent);
-                    font-size: 13px;
-                }
-                .box-name {
-                    font-weight: 500;
-                }
-                .box-name:hover {
-                    text-decoration: underline;
-                }
-                .box-sub {
-                    font-size: 12px;
-                    color: var(--secondary-text-color);
-                }
-                /* Held, the card keeps its texts to one line, so its height depends on its width alone. */
-                ha-card.held .box-line,
-                ha-card.held .box-sub {
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .line {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                }
-                .line-head {
-                    display: flex;
-                    gap: 8px;
-                    font-size: 13px;
-                    color: var(--secondary-text-color);
-                    min-width: 0;
-                }
-                .line-name {
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .line-head .down {
+
+                .pill {
                     flex: none;
+                    max-width: 60%;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    font-size: 12px;
+                    line-height: 18px;
+                    padding: 0 8px;
+                    border-radius: 999px;
+                    color: var(--secondary-text-color);
+                    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
                 }
+
+                .pill.down {
+                    color: var(--ndc-down);
+                    background: color-mix(in srgb, var(--ndc-down) 15%, transparent);
+                }
+
+                .message {
+                    font-size: 13px;
+                    color: var(--secondary-text-color);
+                }
+
+                .panel {
+                    padding: 8px 10px 10px;
+                    border-radius: 10px;
+                    background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+                }
+
+                .panel-head {
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    min-width: 0;
+                    margin-bottom: 8px;
+                }
+
+                .panel-name {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    font-size: 14px;
+                    line-height: 20px;
+                    font-weight: 600;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+
                 .tiles {
                     display: flex;
                     flex-wrap: wrap;
                     align-items: center;
                     gap: 6px;
                 }
+
                 .tiles > * {
                     margin-block: calc(var(--ndc-line-share) / 2);
                 }
+
                 .tile {
                     flex: none;
                     display: inline-flex;
@@ -2320,38 +2737,57 @@ var NetworkDevicesCard = class extends i4 {
                     background: color-mix(in srgb, var(--ndc-up) 12%, transparent);
                     --mdc-icon-size: 17px;
                 }
+
                 .tile ha-icon {
                     flex: none;
                     line-height: 0;
                 }
+
                 /* An icon's glyph leaves 2 of its 24 units empty at its edge, so the text's side gets as much more to look even. */
                 .tile:has(.label) {
                     padding-right: calc(6px + var(--mdc-icon-size) / 12);
                 }
+
                 .tile .label {
                     color: var(--primary-text-color);
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
+
                 .tile.down {
                     color: var(--ndc-down);
                     background: color-mix(in srgb, var(--ndc-down) 18%, transparent);
                 }
+
                 .tile.down .label {
                     color: var(--ndc-down);
                 }
+
                 .tile.unknown {
                     color: var(--ndc-unknown);
                     background: color-mix(in srgb, var(--ndc-unknown) 12%, transparent);
                 }
+
                 .tile.unknown .label {
                     color: var(--ndc-unknown);
                 }
-                .tile.chosen {
-                    outline: 2px solid var(--primary-color);
-                    outline-offset: -2px;
+
+                /* An area that takes a click gets a 12 % tint more behind it. */
+                @media (hover: hover) {
+                    .tile:hover {
+                        background: color-mix(in srgb, var(--ndc-up) 24%, transparent);
+                    }
+
+                    .tile.down:hover {
+                        background: color-mix(in srgb, var(--ndc-down) 30%, transparent);
+                    }
+
+                    .tile.unknown:hover {
+                        background: color-mix(in srgb, var(--ndc-unknown) 24%, transparent);
+                    }
                 }
+
                 .mesh {
                     display: inline-flex;
                     flex-wrap: wrap;
@@ -2363,10 +2799,12 @@ var NetworkDevicesCard = class extends i4 {
                     border-radius: 12px;
                     border: 1px dashed color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
                 }
+
                 .hop > .mesh {
                     flex: 0 1 auto;
                     min-width: 0;
                 }
+
                 /* Beside the name while its widest tile fits there, otherwise under it. */
                 .mesh-nodes {
                     flex: 1 1 min-content;
@@ -2375,6 +2813,7 @@ var NetworkDevicesCard = class extends i4 {
                     flex-wrap: wrap;
                     gap: 6px;
                 }
+
                 /* As tall as a tile, so it is level with the first line of them. */
                 .mesh-name {
                     padding-left: 6px;
@@ -2382,12 +2821,15 @@ var NetworkDevicesCard = class extends i4 {
                     line-height: 30px;
                     color: var(--secondary-text-color);
                 }
+
                 .mesh.down {
                     border-color: var(--ndc-down);
                 }
+
                 .mesh.down .mesh-name {
                     color: var(--ndc-down);
                 }
+
                 .hop {
                     display: inline-flex;
                     align-items: center;
@@ -2395,6 +2837,7 @@ var NetworkDevicesCard = class extends i4 {
                     min-width: 0;
                     max-width: 100%;
                 }
+
                 /* A mesh wraps its nodes in the room beside the gateway before it, and goes under it only when its widest tile doesn't fit. */
                 .tiles > .hop,
                 .tiles > .mesh {
@@ -2402,15 +2845,111 @@ var NetworkDevicesCard = class extends i4 {
                     max-width: max-content;
                     min-width: 0;
                 }
+
                 .arrow {
                     flex: none;
                     color: var(--secondary-text-color);
                     --mdc-icon-size: 16px;
                     line-height: 0;
                 }
+
                 button:focus-visible {
                     outline: 2px solid var(--primary-color);
-                    outline-offset: 2px;
+                    outline-offset: 1px;
+                }
+
+                /* The line layout. */
+                .look-line-main.down {
+                    color: var(--ndc-down);
+                }
+
+                .look-line .look-disc {
+                    flex: none;
+                }
+
+                /* The popup, in the top layer. */
+                .popup {
+                    box-sizing: border-box;
+                    inset: auto;
+                    margin: 0;
+                    padding: 12px 14px 14px;
+                    border: 1px solid var(--divider-color);
+                    border-radius: 12px;
+                    /* The card's colour over the page's, as a theme's card may be see-through and the popup lies over tiles. */
+                    background:
+                        linear-gradient(var(--ha-card-background, var(--card-background-color, #fff)) 0 0),
+                        var(--primary-background-color, #fff);
+                    color: var(--primary-text-color);
+                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+                    font-size: 13px;
+                    line-height: 20px;
+                }
+
+                .popup-title {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    margin-bottom: 8px;
+                }
+
+                .popup-name {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    font-size: 14px;
+                    font-weight: var(--ha-font-weight-medium, 500);
+                    overflow-wrap: break-word;
+                }
+
+                .popup-status.up {
+                    color: var(--ndc-up);
+                }
+
+                .popup-status.down {
+                    color: var(--ndc-down);
+                }
+
+                .popup-status.unknown,
+                .popup-gateway {
+                    color: var(--secondary-text-color);
+                }
+
+                /* A round icon button, standing out of the popup's padding by as much as its disc is larger than its icon. */
+                .close {
+                    --mdc-icon-size: 20px;
+                    flex: none;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 32px;
+                    height: 32px;
+                    margin: -6px -6px -6px 0;
+                    border-radius: 50%;
+                    color: var(--secondary-text-color);
+                }
+
+                .close ha-icon {
+                    display: flex;
+                }
+
+                /* The popup's one call to action, a filled pill in the primary colour. */
+                .more {
+                    margin-top: 12px;
+                    padding: 6px 14px;
+                    border-radius: 999px;
+                    font-weight: var(--ha-font-weight-medium, 500);
+                    color: var(--text-primary-color, #fff);
+                    background: var(--primary-color);
+                }
+
+                @media (hover: hover) {
+                    .close:hover {
+                        background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+                        color: var(--primary-text-color);
+                    }
+
+                    .more:hover {
+                        filter: brightness(1.1);
+                    }
                 }
             `
     ];
@@ -2427,7 +2966,10 @@ __decorateClass([
 ], NetworkDevicesCard.prototype, "config", 2);
 __decorateClass([
   r5()
-], NetworkDevicesCard.prototype, "selected", 2);
+], NetworkDevicesCard.prototype, "open", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "narrow", 2);
 __decorateClass([
   r5()
 ], NetworkDevicesCard.prototype, "filled", 2);
@@ -2437,6 +2979,9 @@ __decorateClass([
 __decorateClass([
   r5()
 ], NetworkDevicesCard.prototype, "lines", 2);
+__decorateClass([
+  r5()
+], NetworkDevicesCard.prototype, "lineFit", 2);
 NetworkDevicesCard = __decorateClass([
   t3("network-devices-card")
 ], NetworkDevicesCard);
