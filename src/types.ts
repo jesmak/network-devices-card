@@ -1,5 +1,4 @@
-import type { ScrollIndicatorConfig } from "./fade";
-import type { RowStepConfig } from "./rows";
+import type { SizeConfig } from "./list-size";
 
 /** A device, by the entity that tells whether it answers. */
 export interface DeviceConfig {
@@ -7,7 +6,7 @@ export interface DeviceConfig {
     icon?: string;
     /** A text beside the icon, which widens the tile. */
     label?: string;
-    /** The name in the tooltip and the status box, instead of the entity's. */
+    /** The name in the tooltip, the header's words and the popup, instead of the entity's. */
     name?: string;
     /** The id of the gateway this device is behind, instead of its group's. */
     via?: string;
@@ -35,9 +34,16 @@ export interface GroupConfig {
     devices?: DeviceConfig[];
 }
 
-export interface NetworkDevicesCardConfig extends RowStepConfig, ScrollIndicatorConfig {
+/** `full` shows every device, `line` is one row that says whether they answer. */
+export const LAYOUTS = ["full", "line"] as const;
+type Layout = (typeof LAYOUTS)[number];
+
+export interface NetworkDevicesCardConfig extends Omit<SizeConfig, "list_rows"> {
     type: string;
+    layout?: Layout;
     title?: string;
+    /** A held card's list shows only its fading edges, without a scrollbar. */
+    hide_scrollbar?: boolean;
     gateways?: GatewayConfig[];
     groups?: GroupConfig[];
 }

@@ -8,7 +8,7 @@ export interface HassEntity {
 }
 
 /** One part of an entity's name, as `formatEntityName` puts them together. */
-export interface NamePart {
+interface NamePart {
     type: "entity" | "device" | "area" | "floor";
 }
 
@@ -22,6 +22,5 @@ export interface HomeAssistant {
         data?: Record<string, unknown>,
         target?: { entity_id: string | string[] },
     ): Promise<unknown>;
-    /** Present in Home Assistant 2025.10 and later. */
     formatEntityName?(state: HassEntity, parts: NamePart[]): string;
 }

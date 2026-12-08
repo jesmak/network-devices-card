@@ -53,7 +53,8 @@ const DEFAULT_ICON = "mdi:lan";
 /** A gateway's nodes: its own entity first, then its `nodes`. */
 export function nodesOf(gateway: GatewayConfig): Omit<DeviceConfig, "via">[] {
     const own = gateway.entity ? [{ entity: gateway.entity, icon: gateway.icon, label: gateway.label }] : [];
-    return [...own, ...(gateway.nodes ?? [])];
+    // A node whose entity isn't picked yet, as the editor adds one, is no node.
+    return [...own, ...(gateway.nodes ?? []).filter((node) => node.entity)];
 }
 
 /** What is wrong with the gateways and the `via`s pointing at them, if anything. The rest of the shape is checked by the card. */
@@ -162,7 +163,10 @@ export function networkOf(hass: HomeAssistant, config: NetworkDevicesCardConfig)
     });
     const groups = (config.groups ?? []).map((group, index) => ({
         ...(group.name ? { name: group.name } : {}),
-        devices: (group.devices ?? []).map((entry, n) => device(`d${index}.${n}`, entry, entry.via ?? group.via)),
+        // A device whose entity isn't picked yet, as the editor adds one, isn't drawn. It keeps its place for the keys.
+        devices: (group.devices ?? [])
+            .map((entry, n) => (entry.entity ? device(`d${index}.${n}`, entry, entry.via ?? group.via) : undefined))
+            .filter((view): view is DeviceView => view !== undefined),
     }));
     return {
         gateways: gatewayViews,

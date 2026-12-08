@@ -1,18 +1,15 @@
 /**
- * The card's visual editor: its title, the gateways and the groups, each opening its own settings under it, how the card
- * rounds its height to the rows of a sections view and how a list that scrolls shows that there is more. Its height mode
- * is set in YAML only.
+ * The card's visual editor: its layout and title, then the gateways and the groups, each opening its own settings under
+ * it. The rows or height a card is held to where there is no layout tab, and hiding the scrollbar, are set in YAML only.
  */
 import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { DEFAULT_SCROLL_INDICATOR } from "./const";
-import { scrollIndicatorData, scrollIndicatorSchema, tidyScrollIndicator } from "./fade";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { entityName, nodesOf } from "./network";
-import { rowStepData, rowStepSchema, tidyRowStep } from "./rows";
+import { LAYOUTS } from "./types";
 import type { DeviceConfig, GatewayConfig, GroupConfig, NetworkDevicesCardConfig } from "./types";
 
 interface SchemaEntry {
@@ -73,7 +70,17 @@ function groupSchema(gateways: GatewayConfig[]): unknown[] {
     ];
 }
 
-const TOP_SCHEMA = [{ name: "title", selector: { text: {} } }];
+/** The layout, and the title on a layout that has one. */
+function topSchema(line: boolean, text: (key: string) => string): unknown[] {
+    return [
+        {
+            name: "layout",
+            required: true,
+            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
+        },
+        ...(line ? [] : [{ name: "title", selector: { text: {} } }]),
+    ];
+}
 
 const empty = (value: unknown) =>
     value === undefined || value === null || String(value).trim() === "" || (Array.isArray(value) && value.length === 0);
@@ -162,7 +169,9 @@ export function moveDevice(config: NetworkDevicesCardConfig, from: number, index
 
 /** The card's own settings without the defaults the forms fill in, as the configuration keeps them. */
 export function tidyTop(value: NetworkDevicesCardConfig): NetworkDevicesCardConfig {
-    return tidyScrollIndicator(tidyRowStep({ ...value }), DEFAULT_SCROLL_INDICATOR);
+    const config = { ...value };
+    if (config.layout === LAYOUTS[0]) delete config.layout;
+    return config;
 }
 
 /**
@@ -217,14 +226,14 @@ export class NetworkDevicesCardEditor extends LitElement {
         const form = (schema: unknown[]) =>
             html`<ha-form
                 .hass=${this.hass}
-                .data=${scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR)}
+                .data=${{ ...this.config, layout: this.config.layout ?? LAYOUTS[0] }}
                 .schema=${schema}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry: SchemaEntry) => this.helper(entry.name)}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-        return html`${form(TOP_SCHEMA)} ${this.list("gateway")} ${this.list("group")}
-        ${form([...rowStepSchema(this.config, (key) => this.text(key)), ...scrollIndicatorSchema((key) => this.text(key))])}`;
+        const schema = topSchema(this.config.layout === "line", (key) => this.text(key));
+        return html`${form(schema)} ${this.list("gateway")} ${this.list("group")}`;
     }
 
     private items(kind: Kind): (GatewayConfig | GroupConfig)[] {

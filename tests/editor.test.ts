@@ -33,7 +33,7 @@ describe("dropVia", () => {
     });
 });
 
-describe("tidying", () => {
+describe("tidying and new ids", () => {
     it("leaves out empty fields, empty nodes and an empty list", () => {
         expect(tidyGateway({ id: "wifi", name: "", via: "", nodes: [{ entity: "a.b", label: "" }, { entity: "" }] })).toEqual({
             id: "wifi",
@@ -58,9 +58,9 @@ describe("typedOnly", () => {
 
     it("sees typing in the title past the defaults the form fills in", () => {
         const kept: NetworkDevicesCardConfig = { type: "custom:network-devices-card", title: "Cab" };
-        const form = { ...kept, title: "Cabin", row_step: "full", scroll_indicator: "both" } as NetworkDevicesCardConfig;
+        const form = { ...kept, title: "Cabin", layout: "full" } as NetworkDevicesCardConfig;
         expect(typedOnly(tidyTop(form), kept, ["title"])).toBe(true);
-        expect(typedOnly(tidyTop({ ...form, row_step: "half" }), kept, ["title"])).toBe(false);
+        expect(typedOnly(tidyTop({ ...form, layout: "line" }), kept, ["title"])).toBe(false);
     });
 });
 

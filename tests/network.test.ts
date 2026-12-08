@@ -171,3 +171,16 @@ describe("chained", () => {
         expect(networkOf(hass(ALL_UP), skipping).gateways.map((gateway) => gateway.chained)).toEqual([false, false, true]);
     });
 });
+
+describe("a device whose entity isn't picked yet", () => {
+    it("isn't drawn, and the devices after it keep their keys", () => {
+        const network = networkOf(hass({ "binary_sensor.a": "on", "binary_sensor.b": "on" }), {
+            type,
+            gateways: [{ id: "mesh", nodes: [{ entity: "binary_sensor.a" }, { entity: "" }] }],
+            groups: [{ devices: [{ entity: "" }, { entity: "binary_sensor.b" }] }],
+        });
+        expect(network.gateways[0]!.nodes.map((node) => node.entity)).toEqual(["binary_sensor.a"]);
+        expect(network.groups[0]!.devices.map((device) => device.key)).toEqual(["d0.1"]);
+        expect(network.devices.every((device) => device.status === "up")).toBe(true);
+    });
+});
