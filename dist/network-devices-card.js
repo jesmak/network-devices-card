@@ -644,6 +644,229 @@ var i6 = e5(class extends i5 {
 // src/const.ts
 var CARD_VERSION = "1.0.0";
 
+// src/editor-parts.ts
+function helperOf(text, name) {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper;
+}
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
+}
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
+var TYPING_MS = 350;
+function typedOnly(after, before, texts) {
+  const a3 = after ?? {};
+  const b3 = before ?? {};
+  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
+  return changed.length > 0 && changed.every((key) => texts.includes(key));
+}
+var Typing = class {
+  constructor(host, send) {
+    this.send = send;
+    host.addEventListener("focusout", () => {
+      if (this.pending !== void 0) this.now();
+    });
+  }
+  /** A change made: a typed one waits, any other goes now. */
+  changed(typed) {
+    window.clearTimeout(this.pending);
+    if (typed) this.pending = window.setTimeout(() => this.now(), TYPING_MS);
+    else this.now();
+  }
+  now() {
+    window.clearTimeout(this.pending);
+    this.pending = void 0;
+    this.send();
+  }
+};
+function editorTools(index, count, texts, move, remove) {
+  return b2`<button class="editor-act" title=${texts.up} ?disabled=${index === 0} @click=${() => move(-1)}>
+            <ha-icon icon="mdi:arrow-up"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.down} ?disabled=${index === count - 1} @click=${() => move(1)}>
+            <ha-icon icon="mdi:arrow-down"></ha-icon>
+        </button>
+        <button class="editor-act" title=${texts.remove} @click=${remove}>
+            <ha-icon icon="mdi:delete-outline"></ha-icon>
+        </button>`;
+}
+function itemRow(item, nested) {
+  return b2`<div class="editor-item ${item.open ? "open" : ""}">
+            <button class="editor-pick" aria-expanded=${item.open ? "true" : "false"} @click=${item.toggle}>
+                <span class="editor-icon"><ha-icon icon=${item.icon}></ha-icon></span>
+                <span class="editor-text"><b>${item.title}</b>${item.sub ? b2`<small>${item.sub}</small>` : A}</span>
+                ${nested ? A : b2`<ha-icon class="editor-chevron" icon="mdi:chevron-right"></ha-icon>`}
+            </button>
+            ${item.tools}
+        </div>
+        ${item.open ? b2`<div class="editor-item-form">${item.form()}</div>` : A}`;
+}
+function editorList(items, texts, add, options = {}) {
+  const nested = options.nested ?? false;
+  return b2`<div class="editor-list ${nested ? "nested" : ""}">
+        <div class="editor-heading">${texts.heading}<span>${items.length}</span></div>
+        ${items.length ? items.map((item) => itemRow(item, nested)) : b2`<div class="editor-none">${texts.none}</div>`}
+        <button class="editor-add" aria-expanded=${options.adding === void 0 ? A : String(options.adding)} @click=${add}>
+            <ha-icon icon=${options.adding ? "mdi:close" : "mdi:plus"}></ha-icon>${texts.add}
+        </button>
+        ${options.after ?? A}
+    </div>`;
+}
+var editorListStyle = /* @__PURE__ */ (() => i`
+    .editor-list {
+        margin: 16px 0;
+        --editor-panel: var(--secondary-background-color);
+    }
+    .editor-list.nested {
+        margin: 12px 0 4px;
+        --editor-panel: var(--card-background-color);
+    }
+    .editor-heading {
+        display: flex;
+        justify-content: space-between;
+        font-weight: 500;
+        margin-bottom: 6px;
+    }
+    .editor-heading span,
+    .editor-none {
+        color: var(--secondary-text-color);
+        font-weight: 400;
+    }
+    .editor-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        border-radius: 8px;
+    }
+    .editor-item.open {
+        background: var(--editor-panel);
+        border-radius: 8px 8px 0 0;
+    }
+    .editor-pick,
+    .editor-act,
+    .editor-add {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+    }
+    .editor-act:disabled {
+        cursor: default;
+        opacity: 0.35;
+    }
+    .editor-pick {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px;
+        text-align: left;
+        border-radius: 8px;
+    }
+    .editor-list.nested .editor-pick {
+        padding: 4px;
+    }
+    .editor-icon {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--editor-panel);
+        color: var(--state-icon-color);
+        --mdc-icon-size: 18px;
+        line-height: 0;
+    }
+    .editor-text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .editor-text b {
+        font-weight: 500;
+    }
+    .editor-text b,
+    .editor-text small {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .editor-text small {
+        color: var(--secondary-text-color);
+        font-size: 12px;
+    }
+    .editor-chevron {
+        flex: none;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+        transition: transform var(--ha-animation-duration-normal, 250ms) ease;
+    }
+    .editor-item.open .editor-chevron {
+        transform: rotate(90deg);
+    }
+    .editor-act {
+        flex: none;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+    .editor-item-form {
+        background: var(--editor-panel);
+        border-radius: 0 0 8px 8px;
+        padding: 4px 12px 12px;
+        margin-bottom: 6px;
+    }
+    .editor-list.nested .editor-item-form {
+        padding: 4px 8px;
+    }
+    .editor-add {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        color: var(--primary-color);
+        border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
+        --mdc-icon-size: 18px;
+    }
+    @media (hover: hover) {
+        .editor-item:not(.open) .editor-pick:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+        .editor-pick:hover .editor-chevron {
+            color: var(--primary-text-color);
+        }
+        .editor-act:not(:disabled):hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+            color: var(--primary-text-color);
+        }
+        .editor-add:hover {
+            border-color: var(--secondary-text-color);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .editor-chevron {
+            transition: none;
+        }
+    }
+`)();
+
 // src/localize/languages/en.json
 var en_default = {
   common: {
@@ -980,7 +1203,6 @@ function watchedOf(config) {
 var LAYOUTS = ["full", "line"];
 
 // src/editor.ts
-var TYPING_MS = 350;
 function viaSelector(gateways, except) {
   const ids = gateways.map((gateway) => gateway.id).filter((id) => id && id !== except);
   return { select: { mode: "dropdown", options: [{ value: "", label: "\u2013" }, ...ids.map((id) => ({ value: id, label: id }))] } };
@@ -1021,14 +1243,7 @@ function groupSchema(gateways) {
   ];
 }
 function topSchema(line, text) {
-  return [
-    {
-      name: "layout",
-      required: true,
-      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
-    },
-    ...line ? [] : [{ name: "title", selector: { text: {} } }]
-  ];
+  return [layoutField(LAYOUTS, text), ...line ? [] : [{ name: "title", selector: { text: {} } }]];
 }
 var empty = (value) => value === void 0 || value === null || String(value).trim() === "" || Array.isArray(value) && value.length === 0;
 function tidy(value) {
@@ -1094,12 +1309,6 @@ function tidyTop(value) {
   if (config.layout === LAYOUTS[0]) delete config.layout;
   return config;
 }
-function typedOnly(after, before, texts) {
-  const a3 = after ?? {};
-  const b3 = before ?? {};
-  const changed = [.../* @__PURE__ */ new Set([...Object.keys(a3), ...Object.keys(b3)])].filter((key) => JSON.stringify(a3[key]) !== JSON.stringify(b3[key]));
-  return changed.length > 0 && changed.every((key) => texts.includes(key));
-}
 function freeId(gateways, base) {
   const taken = new Set(gateways.map((gateway) => gateway.id));
   let number = gateways.length + 1;
@@ -1108,14 +1317,12 @@ function freeId(gateways, base) {
 }
 var NetworkDevicesCardEditor = class extends i4 {
   constructor() {
-    super();
+    super(...arguments);
     this.config = { type: "custom:network-devices-card" };
     this.targets = {};
     /** Each gateway's last id that wasn't empty, so what is behind it follows it through an id typed over from scratch. */
     this.gatewayIds = /* @__PURE__ */ new Map();
-    this.addEventListener("focusout", () => {
-      if (this.pending !== void 0) this.send();
-    });
+    this.typing = new Typing(this, () => this.send());
   }
   setConfig(config) {
     this.config = { ...config };
@@ -1142,41 +1349,30 @@ var NetworkDevicesCardEditor = class extends i4 {
     const row = (item, index) => {
       const open = this.open?.kind === kind && this.open.index === index;
       const [icon, title, sub] = kind === "gateway" ? this.gatewayRow(item) : this.groupRow(item, index);
-      return b2`<div class="item ${open ? "open" : ""}">
-                    <button class="pick" @click=${() => this.openItem(open ? void 0 : { kind, index })}>
-                        <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
-                        <span class="text"><b>${title}</b>${sub ? b2`<small>${sub}</small>` : A}</span>
-                        <ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
-                    </button>
-                    <button
-                        class="act"
-                        title=${this.text("editor.move_up")}
-                        ?disabled=${index === 0}
-                        @click=${() => this.moveItem(kind, index, -1)}
-                    >
-                        <ha-icon icon="mdi:arrow-up"></ha-icon>
-                    </button>
-                    <button
-                        class="act"
-                        title=${this.text("editor.move_down")}
-                        ?disabled=${index === items.length - 1}
-                        @click=${() => this.moveItem(kind, index, 1)}
-                    >
-                        <ha-icon icon="mdi:arrow-down"></ha-icon>
-                    </button>
-                    <button class="act" title=${this.text("editor.remove")} @click=${() => this.removeItem(kind, index)}>
-                        <ha-icon icon="mdi:delete-outline"></ha-icon>
-                    </button>
-                </div>
-                ${open ? this.itemForm(kind, index) : A}`;
+      return {
+        icon,
+        title,
+        sub,
+        open,
+        toggle: () => this.openItem(open ? void 0 : { kind, index }),
+        tools: editorTools(
+          index,
+          items.length,
+          this.toolTexts(),
+          (by) => this.moveItem(kind, index, by),
+          () => this.removeItem(kind, index)
+        ),
+        form: () => this.itemForm(kind, index)
+      };
     };
-    return b2`<div class="items">
-            <div class="heading">${this.text(`editor.${kind}s`)}<span>${items.length}</span></div>
-            ${items.length ? items.map(row) : b2`<div class="none">${this.text(`editor.${kind}s_none`)}</div>`}
-            <button class="add" @click=${() => this.addItem(kind)}>
-                <ha-icon icon="mdi:plus"></ha-icon>${this.text(`editor.${kind}_add`)}
-            </button>
-        </div>`;
+    return editorList(
+      items.map(row),
+      { heading: this.text(`editor.${kind}s`), none: this.text(`editor.${kind}s_none`), add: this.text(`editor.${kind}_add`) },
+      () => this.addItem(kind)
+    );
+  }
+  toolTexts() {
+    return { up: this.text("editor.move_up"), down: this.text("editor.move_down"), remove: this.text("editor.remove") };
   }
   gatewayRow(gateway) {
     const nodes = nodesOf(gateway).length;
@@ -1209,14 +1405,15 @@ var NetworkDevicesCardEditor = class extends i4 {
       const open = this.openDevice === index;
       const target = this.targets[index] ?? group;
       const state = device.entity ? this.hass?.states[device.entity] : void 0;
-      const icon = device.icon || state?.attributes.icon || "mdi:lan";
       const title = device.name || device.label || (device.entity && this.hass ? entityName(this.hass, device.entity) : "");
-      return b2`<div class="device ${open ? "open" : ""}">
-                    <button class="pick" @click=${() => this.openDevice = open ? void 0 : index}>
-                        <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
-                        <span class="text"><b>${title || this.text("editor.device_new")}</b><small>${device.entity}</small></span>
-                    </button>
-                    <select
+      return {
+        icon: device.icon || state?.attributes.icon || "mdi:lan",
+        title: title || this.text("editor.device_new"),
+        sub: device.entity,
+        open,
+        toggle: () => this.openDevice = open ? void 0 : index,
+        tools: b2`<select
+                        class="move-to"
                         aria-label=${this.text("editor.device_group")}
                         title=${this.text("editor.device_group")}
                         @change=${(event) => this.targets = { ...this.targets, [index]: Number(event.target.value) }}
@@ -1224,28 +1421,26 @@ var NetworkDevicesCardEditor = class extends i4 {
                         ${groups.map((item, i7) => b2`<option value=${i7} .selected=${i7 === target}>${this.groupName(item, i7)}</option>`)}
                     </select>
                     <button
-                        class="act"
+                        class="editor-act"
                         title=${this.text("editor.move_to_group")}
                         ?disabled=${target === group}
                         @click=${() => this.moveDeviceTo(group, index, target)}
                     >
                         <ha-icon icon="mdi:folder-move-outline"></ha-icon>
-                    </button>
-                </div>
-                ${open ? this.deviceForm(group, index, devices.length) : A}`;
+                    </button>`,
+        form: () => this.deviceForm(group, index, devices.length)
+      };
     };
-    return b2`<div class="devices">
-            <div class="heading">${this.text("editor.devices")}<span>${devices.length}</span></div>
-            ${devices.length ? devices.map(row) : b2`<div class="none">${this.text("editor.devices_none")}</div>`}
-            <button class="add" @click=${() => this.addDevice(group)}>
-                <ha-icon icon="mdi:plus"></ha-icon>${this.text("editor.device_add")}
-            </button>
-        </div>`;
+    return editorList(
+      devices.map(row),
+      { heading: this.text("editor.devices"), none: this.text("editor.devices_none"), add: this.text("editor.device_add") },
+      () => this.addDevice(group),
+      { nested: true }
+    );
   }
   deviceForm(group, index, count) {
     const device = this.config.groups?.[group]?.devices?.[index];
-    return b2`<div class="device-form">
-            <ha-form
+    return b2`<ha-form
                 .hass=${this.hass}
                 .data=${{ via: "", ...device }}
                 .schema=${deviceSchema(this.config.gateways ?? [])}
@@ -1254,27 +1449,14 @@ var NetworkDevicesCardEditor = class extends i4 {
                 @value-changed=${(event) => this.setDevice(group, index, event.detail.value)}
             ></ha-form>
             <div class="tools">
-                <button
-                    class="act"
-                    title=${this.text("editor.move_up")}
-                    ?disabled=${index === 0}
-                    @click=${() => this.moveDeviceBy(group, index, -1)}
-                >
-                    <ha-icon icon="mdi:arrow-up"></ha-icon>
-                </button>
-                <button
-                    class="act"
-                    title=${this.text("editor.move_down")}
-                    ?disabled=${index === count - 1}
-                    @click=${() => this.moveDeviceBy(group, index, 1)}
-                >
-                    <ha-icon icon="mdi:arrow-down"></ha-icon>
-                </button>
-                <button class="act" title=${this.text("editor.remove")} @click=${() => this.removeDevice(group, index)}>
-                    <ha-icon icon="mdi:delete-outline"></ha-icon>
-                </button>
-            </div>
-        </div>`;
+                ${editorTools(
+      index,
+      count,
+      this.toolTexts(),
+      (by) => this.moveDeviceBy(group, index, by),
+      () => this.removeDevice(group, index)
+    )}
+            </div>`;
   }
   /** Opens a gateway or a group, or closes the one open, with none of a group's devices open or picked to move. */
   openItem(open) {
@@ -1331,8 +1513,7 @@ var NetworkDevicesCardEditor = class extends i4 {
     const gateways = this.config.gateways ?? [];
     const text = (key) => this.text(key);
     const data = kind === "gateway" ? { via: "", ...gateways[index] } : (({ name, via }) => ({ group_via: via ?? "", group_name: name }))(this.config.groups[index]);
-    return b2`<div class="item-form">
-            <ha-form
+    return b2`<ha-form
                 .hass=${this.hass}
                 .data=${data}
                 .schema=${kind === "gateway" ? gatewaySchema(gateways, index, text) : groupSchema(gateways)}
@@ -1340,8 +1521,7 @@ var NetworkDevicesCardEditor = class extends i4 {
                 .computeHelper=${(entry) => this.helper(entry.name)}
                 @value-changed=${(event) => kind === "gateway" ? this.setGateway(index, event.detail.value) : this.setGroup(index, event.detail.value)}
             ></ha-form>
-            ${kind === "group" ? this.deviceList(index) : A}
-        </div>`;
+            ${kind === "group" ? this.deviceList(index) : A}`;
   }
   /** Writes a gateway's settings. One whose id changes takes everything behind it along, as they name it. */
   setGateway(index, value) {
@@ -1400,186 +1580,47 @@ var NetworkDevicesCardEditor = class extends i4 {
     if (!config.gateways?.length) delete config.gateways;
     if (!config.groups?.length) delete config.groups;
     this.config = config;
-    window.clearTimeout(this.pending);
-    if (typed) this.pending = window.setTimeout(() => this.send(), TYPING_MS);
-    else this.send();
+    this.typing.changed(typed);
   }
   send() {
-    window.clearTimeout(this.pending);
-    this.pending = void 0;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
   }
   text(key) {
     return translate(this.language(), key);
   }
   helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
+    return helperOf((key) => this.text(key), name);
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
   }
 };
-NetworkDevicesCardEditor.styles = i`
-        .items {
-            margin: 16px 0;
-        }
-        .heading {
-            display: flex;
-            justify-content: space-between;
-            font-weight: 500;
-            margin-bottom: 6px;
-        }
-        .heading span,
-        .none {
-            color: var(--secondary-text-color);
-            font-weight: 400;
-        }
-        .item {
-            display: flex;
-            align-items: center;
-            border-radius: 8px;
-        }
-        .item.open {
-            background: var(--secondary-background-color);
-            border-radius: 8px 8px 0 0;
-        }
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            cursor: pointer;
-        }
-        button:disabled {
-            cursor: default;
-            opacity: 0.35;
-        }
-        .pick {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px;
-            text-align: left;
-            border-radius: 8px;
-        }
-        .item:not(.open) .pick:hover {
-            background: var(--secondary-background-color);
-        }
-        .icon {
-            flex: none;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            background: var(--secondary-background-color);
-            color: var(--state-icon-color);
-            --mdc-icon-size: 18px;
-            line-height: 0;
-        }
-        .text {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-        .text b {
-            font-weight: 500;
-        }
-        .text b,
-        .text small {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .text small {
-            color: var(--secondary-text-color);
-            font-size: 12px;
-        }
-        .chev,
-        .act {
-            color: var(--secondary-text-color);
-        }
-        .act {
-            flex: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            --mdc-icon-size: 20px;
-        }
-        .act:not(:disabled):hover {
-            background: var(--secondary-background-color);
-            color: var(--primary-text-color);
-        }
-        .item-form {
-            background: var(--secondary-background-color);
-            border-radius: 0 0 8px 8px;
-            padding: 4px 12px 12px;
-            margin-bottom: 6px;
-        }
-        .devices {
-            margin: 12px 0 4px;
-        }
-        .device {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            border-radius: 8px;
-        }
-        .device.open {
-            background: var(--card-background-color);
-            border-radius: 8px 8px 0 0;
-        }
-        .device .pick {
-            padding: 4px;
-        }
-        .item-form .item:not(.open) .pick:hover,
-        .device:not(.open) .pick:hover {
-            background: var(--card-background-color);
-        }
-        .device .icon {
-            background: var(--card-background-color);
-        }
-        .device select {
-            flex: 0 1 auto;
-            min-width: 0;
-            max-width: 40%;
-            font: inherit;
-            font-size: 13px;
-            color: var(--primary-text-color);
-            background: var(--card-background-color);
-            border: 1px solid var(--divider-color);
-            border-radius: 6px;
-            padding: 4px 6px;
-        }
-        .device-form {
-            background: var(--card-background-color);
-            border-radius: 0 0 8px 8px;
-            padding: 4px 8px 4px;
-            margin-bottom: 6px;
-        }
-        .tools {
-            display: flex;
-            justify-content: flex-end;
-        }
-        .add {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 8px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            color: var(--primary-color);
-            border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
-            --mdc-icon-size: 18px;
-        }
-    `;
+NetworkDevicesCardEditor.styles = [
+  editorListStyle,
+  i`
+            .move-to {
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 40%;
+                font: inherit;
+                font-size: 13px;
+                color: var(--primary-text-color);
+                background: var(--card-background-color);
+                border: 1px solid var(--divider-color);
+                border-radius: 6px;
+                padding: 4px 6px;
+            }
+            .tools {
+                display: flex;
+                justify-content: flex-end;
+            }
+            @media (hover: hover) {
+                .move-to:hover {
+                    border-color: var(--secondary-text-color);
+                }
+            }
+        `
+];
 __decorateClass([
   n4({ attribute: false })
 ], NetworkDevicesCardEditor.prototype, "hass", 2);

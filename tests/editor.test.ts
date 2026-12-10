@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { dropVia, freeId, moveDevice, renameGateway, tidyGateway, tidyGroup, tidyTop, typedOnly } from "../src/editor";
+import { dropVia, freeId, moveDevice, renameGateway, tidyGateway, tidyGroup, tidyTop } from "../src/editor";
+import { typedOnly } from "../src/editor-parts";
 import type { NetworkDevicesCardConfig } from "../src/types";
 
 const config: NetworkDevicesCardConfig = {

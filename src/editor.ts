@@ -6,6 +6,8 @@ import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
+import { editorList, editorListStyle, editorTools, helperOf, layoutField, Typing, typedOnly } from "./editor-parts";
+import type { ItemRow } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { entityName, nodesOf } from "./network";
@@ -17,9 +19,6 @@ interface SchemaEntry {
 }
 
 type Kind = "gateway" | "group";
-
-/** How long typing pauses before the change goes to Home Assistant. */
-const TYPING_MS = 350;
 
 /** A choice of the gateways a gateway, a group or a device can be behind, leaving out `except`. */
 function viaSelector(gateways: GatewayConfig[], except?: string): Record<string, unknown> {
@@ -72,14 +71,7 @@ function groupSchema(gateways: GatewayConfig[]): unknown[] {
 
 /** The layout, and the title on a layout that has one. */
 function topSchema(line: boolean, text: (key: string) => string): unknown[] {
-    return [
-        {
-            name: "layout",
-            required: true,
-            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
-        },
-        ...(line ? [] : [{ name: "title", selector: { text: {} } }]),
-    ];
+    return [layoutField(LAYOUTS, text), ...(line ? [] : [{ name: "title", selector: { text: {} } }])];
 }
 
 const empty = (value: unknown) =>
@@ -174,17 +166,6 @@ export function tidyTop(value: NetworkDevicesCardConfig): NetworkDevicesCardConf
     return config;
 }
 
-/**
- * Whether the only fields that differ between two versions of an object are text fields typed into, so the change can wait
- * for typing to pause. A choice from a list or a picker goes at once.
- */
-export function typedOnly(after: object | undefined, before: object | undefined, texts: string[]): boolean {
-    const a = (after ?? {}) as Record<string, unknown>;
-    const b = (before ?? {}) as Record<string, unknown>;
-    const changed = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]));
-    return changed.length > 0 && changed.every((key) => texts.includes(key));
-}
-
 /** An id for a new gateway that no other gateway has. */
 export function freeId(gateways: GatewayConfig[], base: string): string {
     const taken = new Set(gateways.map((gateway) => gateway.id));
@@ -203,19 +184,9 @@ export class NetworkDevicesCardEditor extends LitElement {
     @state() private openDevice?: number;
     /** The group picked for each of the open group's devices to move to, by the device's place in it. */
     @state() private targets: Record<number, number> = {};
-    /** A typed change waiting to go to Home Assistant, so the card isn't rebuilt on every key. */
-    private pending?: number;
     /** Each gateway's last id that wasn't empty, so what is behind it follows it through an id typed over from scratch. */
     private gatewayIds = new Map<number, string>();
-
-    constructor() {
-        super();
-        // Leaving a text field sends what was typed in it, before a click on the dialog's save button lands. An event sent
-        // once the editor has left the page would reach nobody.
-        this.addEventListener("focusout", () => {
-            if (this.pending !== undefined) this.send();
-        });
-    }
+    private typing = new Typing(this, () => this.send());
 
     public setConfig(config: NetworkDevicesCardConfig): void {
         this.config = { ...config };
@@ -243,45 +214,35 @@ export class NetworkDevicesCardEditor extends LitElement {
     /** The gateways or the groups, each a row that opens its settings under it. */
     private list(kind: Kind): TemplateResult {
         const items = this.items(kind);
-        const row = (item: GatewayConfig | GroupConfig, index: number) => {
+        const row = (item: GatewayConfig | GroupConfig, index: number): ItemRow => {
             const open = this.open?.kind === kind && this.open.index === index;
             const [icon, title, sub] =
                 kind === "gateway" ? this.gatewayRow(item as GatewayConfig) : this.groupRow(item as GroupConfig, index);
-            return html`<div class="item ${open ? "open" : ""}">
-                    <button class="pick" @click=${() => this.openItem(open ? undefined : { kind, index })}>
-                        <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
-                        <span class="text"><b>${title}</b>${sub ? html`<small>${sub}</small>` : nothing}</span>
-                        <ha-icon class="chev" icon=${open ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
-                    </button>
-                    <button
-                        class="act"
-                        title=${this.text("editor.move_up")}
-                        ?disabled=${index === 0}
-                        @click=${() => this.moveItem(kind, index, -1)}
-                    >
-                        <ha-icon icon="mdi:arrow-up"></ha-icon>
-                    </button>
-                    <button
-                        class="act"
-                        title=${this.text("editor.move_down")}
-                        ?disabled=${index === items.length - 1}
-                        @click=${() => this.moveItem(kind, index, 1)}
-                    >
-                        <ha-icon icon="mdi:arrow-down"></ha-icon>
-                    </button>
-                    <button class="act" title=${this.text("editor.remove")} @click=${() => this.removeItem(kind, index)}>
-                        <ha-icon icon="mdi:delete-outline"></ha-icon>
-                    </button>
-                </div>
-                ${open ? this.itemForm(kind, index) : nothing}`;
+            return {
+                icon,
+                title,
+                sub,
+                open,
+                toggle: () => this.openItem(open ? undefined : { kind, index }),
+                tools: editorTools(
+                    index,
+                    items.length,
+                    this.toolTexts(),
+                    (by) => this.moveItem(kind, index, by),
+                    () => this.removeItem(kind, index),
+                ),
+                form: () => this.itemForm(kind, index),
+            };
         };
-        return html`<div class="items">
-            <div class="heading">${this.text(`editor.${kind}s`)}<span>${items.length}</span></div>
-            ${items.length ? items.map(row) : html`<div class="none">${this.text(`editor.${kind}s_none`)}</div>`}
-            <button class="add" @click=${() => this.addItem(kind)}>
-                <ha-icon icon="mdi:plus"></ha-icon>${this.text(`editor.${kind}_add`)}
-            </button>
-        </div>`;
+        return editorList(
+            items.map(row),
+            { heading: this.text(`editor.${kind}s`), none: this.text(`editor.${kind}s_none`), add: this.text(`editor.${kind}_add`) },
+            () => this.addItem(kind),
+        );
+    }
+
+    private toolTexts() {
+        return { up: this.text("editor.move_up"), down: this.text("editor.move_down"), remove: this.text("editor.remove") };
     }
 
     private gatewayRow(gateway: GatewayConfig): [string, string, string] {
@@ -314,18 +275,19 @@ export class NetworkDevicesCardEditor extends LitElement {
     private deviceList(group: number): TemplateResult {
         const groups = this.config.groups ?? [];
         const devices = groups[group]?.devices ?? [];
-        const row = (device: DeviceConfig, index: number) => {
+        const row = (device: DeviceConfig, index: number): ItemRow => {
             const open = this.openDevice === index;
             const target = this.targets[index] ?? group;
             const state = device.entity ? this.hass?.states[device.entity] : undefined;
-            const icon = device.icon || (state?.attributes.icon as string | undefined) || "mdi:lan";
             const title = device.name || device.label || (device.entity && this.hass ? entityName(this.hass, device.entity) : "");
-            return html`<div class="device ${open ? "open" : ""}">
-                    <button class="pick" @click=${() => (this.openDevice = open ? undefined : index)}>
-                        <span class="icon"><ha-icon icon=${icon}></ha-icon></span>
-                        <span class="text"><b>${title || this.text("editor.device_new")}</b><small>${device.entity}</small></span>
-                    </button>
-                    <select
+            return {
+                icon: device.icon || (state?.attributes.icon as string | undefined) || "mdi:lan",
+                title: title || this.text("editor.device_new"),
+                sub: device.entity,
+                open,
+                toggle: () => (this.openDevice = open ? undefined : index),
+                tools: html`<select
+                        class="move-to"
                         aria-label=${this.text("editor.device_group")}
                         title=${this.text("editor.device_group")}
                         @change=${(event: Event) =>
@@ -334,29 +296,27 @@ export class NetworkDevicesCardEditor extends LitElement {
                         ${groups.map((item, i) => html`<option value=${i} .selected=${i === target}>${this.groupName(item, i)}</option>`)}
                     </select>
                     <button
-                        class="act"
+                        class="editor-act"
                         title=${this.text("editor.move_to_group")}
                         ?disabled=${target === group}
                         @click=${() => this.moveDeviceTo(group, index, target)}
                     >
                         <ha-icon icon="mdi:folder-move-outline"></ha-icon>
-                    </button>
-                </div>
-                ${open ? this.deviceForm(group, index, devices.length) : nothing}`;
+                    </button>`,
+                form: () => this.deviceForm(group, index, devices.length),
+            };
         };
-        return html`<div class="devices">
-            <div class="heading">${this.text("editor.devices")}<span>${devices.length}</span></div>
-            ${devices.length ? devices.map(row) : html`<div class="none">${this.text("editor.devices_none")}</div>`}
-            <button class="add" @click=${() => this.addDevice(group)}>
-                <ha-icon icon="mdi:plus"></ha-icon>${this.text("editor.device_add")}
-            </button>
-        </div>`;
+        return editorList(
+            devices.map(row),
+            { heading: this.text("editor.devices"), none: this.text("editor.devices_none"), add: this.text("editor.device_add") },
+            () => this.addDevice(group),
+            { nested: true },
+        );
     }
 
     private deviceForm(group: number, index: number, count: number): TemplateResult {
         const device = this.config.groups?.[group]?.devices?.[index];
-        return html`<div class="device-form">
-            <ha-form
+        return html`<ha-form
                 .hass=${this.hass}
                 .data=${{ via: "", ...device }}
                 .schema=${deviceSchema(this.config.gateways ?? [])}
@@ -366,27 +326,14 @@ export class NetworkDevicesCardEditor extends LitElement {
                 @value-changed=${(event: CustomEvent<{ value: DeviceConfig }>) => this.setDevice(group, index, event.detail.value)}
             ></ha-form>
             <div class="tools">
-                <button
-                    class="act"
-                    title=${this.text("editor.move_up")}
-                    ?disabled=${index === 0}
-                    @click=${() => this.moveDeviceBy(group, index, -1)}
-                >
-                    <ha-icon icon="mdi:arrow-up"></ha-icon>
-                </button>
-                <button
-                    class="act"
-                    title=${this.text("editor.move_down")}
-                    ?disabled=${index === count - 1}
-                    @click=${() => this.moveDeviceBy(group, index, 1)}
-                >
-                    <ha-icon icon="mdi:arrow-down"></ha-icon>
-                </button>
-                <button class="act" title=${this.text("editor.remove")} @click=${() => this.removeDevice(group, index)}>
-                    <ha-icon icon="mdi:delete-outline"></ha-icon>
-                </button>
-            </div>
-        </div>`;
+                ${editorTools(
+                    index,
+                    count,
+                    this.toolTexts(),
+                    (by) => this.moveDeviceBy(group, index, by),
+                    () => this.removeDevice(group, index),
+                )}
+            </div>`;
     }
 
     /** Opens a gateway or a group, or closes the one open, with none of a group's devices open or picked to move. */
@@ -457,8 +404,7 @@ export class NetworkDevicesCardEditor extends LitElement {
             kind === "gateway"
                 ? { via: "", ...gateways[index] }
                 : (({ name, via }: GroupConfig) => ({ group_via: via ?? "", group_name: name }))(this.config.groups![index]!);
-        return html`<div class="item-form">
-            <ha-form
+        return html`<ha-form
                 .hass=${this.hass}
                 .data=${data}
                 .schema=${kind === "gateway" ? gatewaySchema(gateways, index, text) : groupSchema(gateways)}
@@ -469,8 +415,7 @@ export class NetworkDevicesCardEditor extends LitElement {
                         ? this.setGateway(index, event.detail.value as unknown as GatewayConfig)
                         : this.setGroup(index, event.detail.value)}
             ></ha-form>
-            ${kind === "group" ? this.deviceList(index) : nothing}
-        </div>`;
+            ${kind === "group" ? this.deviceList(index) : nothing}`;
     }
 
     /** Writes a gateway's settings. One whose id changes takes everything behind it along, as they name it. */
@@ -534,20 +479,15 @@ export class NetworkDevicesCardEditor extends LitElement {
     /** Tidies a configuration and hands it to Home Assistant. */
     private commit(value: NetworkDevicesCardConfig, typed = false): void {
         const config = tidyTop(value);
-        // An empty title is kept, as it hides the title. Only a title never set is left out.
+        // A cleared title is unset, which brings the default back. A space is kept, as it is the way to have none.
         if (config.title == null) delete config.title;
         if (!config.gateways?.length) delete config.gateways;
         if (!config.groups?.length) delete config.groups;
         this.config = config;
-        // A typed change goes once typing pauses, a click at once, along with anything typed before it.
-        window.clearTimeout(this.pending);
-        if (typed) this.pending = window.setTimeout(() => this.send(), TYPING_MS);
-        else this.send();
+        this.typing.changed(typed);
     }
 
     private send(): void {
-        window.clearTimeout(this.pending);
-        this.pending = undefined;
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this.config }, bubbles: true, composed: true }));
     }
 
@@ -556,174 +496,39 @@ export class NetworkDevicesCardEditor extends LitElement {
     }
 
     private helper(name: string): string | undefined {
-        const key = `editor.${name}_helper`;
-        const helper = translate(this.language(), key);
-        return helper === key ? undefined : helper;
+        return helperOf((key) => this.text(key), name);
     }
 
     private language(): string {
         return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
     }
 
-    static styles = css`
-        .items {
-            margin: 16px 0;
-        }
-        .heading {
-            display: flex;
-            justify-content: space-between;
-            font-weight: 500;
-            margin-bottom: 6px;
-        }
-        .heading span,
-        .none {
-            color: var(--secondary-text-color);
-            font-weight: 400;
-        }
-        .item {
-            display: flex;
-            align-items: center;
-            border-radius: 8px;
-        }
-        .item.open {
-            background: var(--secondary-background-color);
-            border-radius: 8px 8px 0 0;
-        }
-        button {
-            font: inherit;
-            color: inherit;
-            background: none;
-            border: 0;
-            cursor: pointer;
-        }
-        button:disabled {
-            cursor: default;
-            opacity: 0.35;
-        }
-        .pick {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px;
-            text-align: left;
-            border-radius: 8px;
-        }
-        .item:not(.open) .pick:hover {
-            background: var(--secondary-background-color);
-        }
-        .icon {
-            flex: none;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            background: var(--secondary-background-color);
-            color: var(--state-icon-color);
-            --mdc-icon-size: 18px;
-            line-height: 0;
-        }
-        .text {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-        }
-        .text b {
-            font-weight: 500;
-        }
-        .text b,
-        .text small {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .text small {
-            color: var(--secondary-text-color);
-            font-size: 12px;
-        }
-        .chev,
-        .act {
-            color: var(--secondary-text-color);
-        }
-        .act {
-            flex: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            --mdc-icon-size: 20px;
-        }
-        .act:not(:disabled):hover {
-            background: var(--secondary-background-color);
-            color: var(--primary-text-color);
-        }
-        .item-form {
-            background: var(--secondary-background-color);
-            border-radius: 0 0 8px 8px;
-            padding: 4px 12px 12px;
-            margin-bottom: 6px;
-        }
-        .devices {
-            margin: 12px 0 4px;
-        }
-        .device {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            border-radius: 8px;
-        }
-        .device.open {
-            background: var(--card-background-color);
-            border-radius: 8px 8px 0 0;
-        }
-        .device .pick {
-            padding: 4px;
-        }
-        .item-form .item:not(.open) .pick:hover,
-        .device:not(.open) .pick:hover {
-            background: var(--card-background-color);
-        }
-        .device .icon {
-            background: var(--card-background-color);
-        }
-        .device select {
-            flex: 0 1 auto;
-            min-width: 0;
-            max-width: 40%;
-            font: inherit;
-            font-size: 13px;
-            color: var(--primary-text-color);
-            background: var(--card-background-color);
-            border: 1px solid var(--divider-color);
-            border-radius: 6px;
-            padding: 4px 6px;
-        }
-        .device-form {
-            background: var(--card-background-color);
-            border-radius: 0 0 8px 8px;
-            padding: 4px 8px 4px;
-            margin-bottom: 6px;
-        }
-        .tools {
-            display: flex;
-            justify-content: flex-end;
-        }
-        .add {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            margin-top: 8px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            color: var(--primary-color);
-            border: 1px solid color-mix(in srgb, var(--primary-color) 40%, transparent);
-            --mdc-icon-size: 18px;
-        }
-    `;
+    static styles = [
+        editorListStyle,
+        css`
+            .move-to {
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 40%;
+                font: inherit;
+                font-size: 13px;
+                color: var(--primary-text-color);
+                background: var(--card-background-color);
+                border: 1px solid var(--divider-color);
+                border-radius: 6px;
+                padding: 4px 6px;
+            }
+            .tools {
+                display: flex;
+                justify-content: flex-end;
+            }
+            @media (hover: hover) {
+                .move-to:hover {
+                    border-color: var(--secondary-text-color);
+                }
+            }
+        `,
+    ];
 }
 
 declare global {
