@@ -45,6 +45,7 @@
     },
     "editor": {
         "title": "Title",
+        "title_helper": "Left empty, the title shown is Network. If a space is set as its content, the title is hidden.",
         "gateways": "Gateways",
         "gateways_none": "No gateways",
         "gateway_add": "Add a gateway",

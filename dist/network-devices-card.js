@@ -915,6 +915,7 @@ var en_default = {
   },
   editor: {
     title: "Title",
+    title_helper: "Left empty, the title shown is Network. If a space is set as its content, the title is hidden.",
     gateways: "Gateways",
     gateways_none: "No gateways",
     gateway_add: "Add a gateway",
@@ -1011,6 +1012,7 @@ var fi_default = {
   },
   editor: {
     title: "Otsikko",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n Verkko. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
     gateways: "Yhdysk\xE4yt\xE4v\xE4t",
     gateways_none: "Ei yhdysk\xE4yt\xE4vi\xE4",
     gateway_add: "Lis\xE4\xE4 yhdysk\xE4yt\xE4v\xE4",
