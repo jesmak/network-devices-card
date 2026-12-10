@@ -45,6 +45,7 @@
     },
     "editor": {
         "title": "Otsikko",
+        "title_helper": "Tyhjäksi jätettynä otsikkona näytetään Verkko. Jos sisällöksi asetetaan välilyönti, otsikko piilotetaan.",
         "gateways": "Yhdyskäytävät",
         "gateways_none": "Ei yhdyskäytäviä",
         "gateway_add": "Lisää yhdyskäytävä",
