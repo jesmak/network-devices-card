@@ -2124,12 +2124,20 @@ var MIN_ROWS = 3;
 var NARROW_PX = 400;
 var ROW_WITH_GAP_PX = 64;
 var SLACK_PX2 = 0.01;
+var SQUEEZE_PX = 1.5;
 var px = (value) => parseFloat(value) || 0;
 function hasPopovers() {
   return "showPopover" in HTMLElement.prototype;
 }
+function lineShare(spare, lines) {
+  if (!lines || Math.abs(spare) <= SLACK_PX2) return 0;
+  if (spare > 0) return Math.floor(spare / lines * 32) / 32;
+  const share = Math.ceil(-spare / lines * 32) / 32;
+  return share <= 2 * SQUEEZE_PX ? -share : 0;
+}
 function drawnScale(element) {
-  return element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth || 1 : 1;
+  const layout = parseFloat(getComputedStyle(element).width) || element.offsetWidth;
+  return layout ? element.getBoundingClientRect().width / layout || 1 : 1;
 }
 function wrappedLines(boxes) {
   let lines = 0;
@@ -2319,7 +2327,7 @@ var NetworkDevicesCard = class extends i4 {
    * Following its content in a sections view, the card ends on a whole row, so the cards under it stay on the rows. Held
    * to rows or a height, it is that tall and its groups scroll. Either way the room left over, less than a row, is shared
    * between the lines of tiles, so it never gathers into one gap. A held card with a row or more to spare leaves it under
-   * its groups.
+   * its groups. One a few pixels short takes them from the lines, and scrolls only when they can't give enough.
    */
   fillRows() {
     const card = this.renderRoot.querySelector("ha-card");
@@ -2339,11 +2347,13 @@ var NetworkDevicesCard = class extends i4 {
     const bottom = end ? end.getBoundingClientRect().bottom : top;
     const content = (bottom - top) / scale + foot - (list ? this.share * this.lines : 0);
     const lines = this.tileLines;
-    const filled = held ? 0 : wholeRows(content - SLACK_PX2);
+    let filled = held ? 0 : wholeRows(content - SLACK_PX2);
+    const fewer = filled - ROW_WITH_GAP_PX;
+    if (fewer >= MIN_ROWS * ROW_WITH_GAP_PX - 8 && lineShare(fewer - content, lines) < 0) filled = fewer;
     let spare = held ? card.offsetHeight - content : filled - content;
     if (held && spare >= ROW_WITH_GAP_PX) spare = 0;
     if (filled !== this.filled) this.filled = filled;
-    const share = lines && spare > 0 ? spare / lines : 0;
+    const share = lineShare(spare, lines);
     if (Math.abs(share - this.share) > SLACK_PX2) this.share = share;
     if (lines !== this.lines) this.lines = lines;
   }
@@ -2638,7 +2648,7 @@ var NetworkDevicesCard = class extends i4 {
                     --ndc-up: var(--success-color, #43a047);
                     --ndc-down: var(--error-color, #db4437);
                     --ndc-unknown: var(--secondary-text-color);
-                    /* What each line of tiles grows by to fill the card's rows, above and below it. */
+                    /* What each line of tiles grows or shrinks by to fill the card's rows, above and below it. */
                     --ndc-line-share: 0px;
                 }
 
@@ -3036,5 +3046,7 @@ NetworkDevicesCard = __decorateClass([
 ], NetworkDevicesCard);
 export {
   NetworkDevicesCard,
+  drawnScale,
+  lineShare,
   wrappedLines
 };

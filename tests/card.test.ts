@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NetworkDevicesCard, wrappedLines } from "../src/network-devices-card";
+import { NetworkDevicesCard, drawnScale, lineShare, wrappedLines } from "../src/network-devices-card";
 
 const type = "custom:network-devices-card";
 
@@ -87,5 +87,37 @@ describe("wrappedLines", () => {
 
     it("counts no lines without tiles", () => {
         expect(wrappedLines([])).toBe(0);
+    });
+});
+
+describe("drawnScale", () => {
+    const element = (layout: number, drawn: number) => {
+        const part = document.createElement("div");
+        part.style.width = `${layout}px`;
+        Object.defineProperty(part, "offsetWidth", { value: Math.round(layout) });
+        part.getBoundingClientRect = () => ({ width: drawn }) as DOMRect;
+        document.body.append(part);
+        return part;
+    };
+
+    it("is 1 at a width of part pixels, and follows a dialog that opens scaled", () => {
+        expect(drawnScale(element(341.25, 341.25))).toBe(1);
+        expect(drawnScale(element(400, 320))).toBeCloseTo(0.8);
+    });
+});
+
+describe("lineShare", () => {
+    it("shares the room to spare, and takes a few missing pixels from the lines in steps the browser can halve", () => {
+        expect(lineShare(21, 7)).toBe(3);
+        expect(lineShare(40, 6)).toBe(6.65625);
+        expect(lineShare(-2, 7)).toBe(-0.3125);
+        expect(lineShare(-2, 7) * 7).toBeLessThanOrEqual(-2);
+        expect(lineShare(-21, 7)).toBe(-3);
+    });
+
+    it("gives nothing when the lines can't give enough, and without lines", () => {
+        expect(lineShare(-21.5, 7)).toBe(0);
+        expect(lineShare(-2, 0)).toBe(0);
+        expect(lineShare(0, 7)).toBe(0);
     });
 });
