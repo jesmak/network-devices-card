@@ -59,6 +59,9 @@ const ROW_WITH_GAP_PX = 64;
 /** Room for a measure read in fractions of a pixel, smaller than the 1/64 px a browser lays out in. */
 const SLACK_PX = 0.01;
 
+/** The most a line of tiles gives up above and below it, which leaves half of the gap between two lines. */
+const SQUEEZE_PX = 1.5;
+
 const px = (value: string) => parseFloat(value) || 0;
 
 /** Whether the browser has the Popover API, which a tile's popup needs. */
@@ -66,9 +69,26 @@ function hasPopovers(): boolean {
     return "showPopover" in HTMLElement.prototype;
 }
 
-/** How much smaller an element is drawn than laid out, as in a dialog's opening scale. 1 when it isn't drawn. */
-function drawnScale(element: HTMLElement): number {
-    return element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth || 1 : 1;
+/**
+ * What each line of tiles grows by to fill the room to spare. When the room is a few pixels short, what each gives up, as a
+ * negative number, or 0 when the lines can't give enough. It is in steps whose half the browser can lay out, as what is
+ * drawn would otherwise differ from what is counted, and the card would keep correcting itself.
+ */
+export function lineShare(spare: number, lines: number): number {
+    if (!lines || Math.abs(spare) <= SLACK_PX) return 0;
+    if (spare > 0) return Math.floor((spare / lines) * 32) / 32;
+    const share = Math.ceil((-spare / lines) * 32) / 32;
+    return share <= 2 * SQUEEZE_PX ? -share : 0;
+}
+
+/**
+ * How much smaller an element is drawn than laid out, as in a dialog's opening scale. 1 when it isn't drawn. Its computed
+ * width is its border box's, as it is `box-sizing: border-box`, and exact, where `offsetWidth` is rounded: a width of part
+ * pixels would pass for a scale, and a mesh's frame come out a hair too narrow for its tiles.
+ */
+export function drawnScale(element: HTMLElement): number {
+    const layout = parseFloat(getComputedStyle(element).width) || element.offsetWidth;
+    return layout ? element.getBoundingClientRect().width / layout || 1 : 1;
 }
 
 /**
@@ -323,7 +343,7 @@ export class NetworkDevicesCard extends LitElement {
      * Following its content in a sections view, the card ends on a whole row, so the cards under it stay on the rows. Held
      * to rows or a height, it is that tall and its groups scroll. Either way the room left over, less than a row, is shared
      * between the lines of tiles, so it never gathers into one gap. A held card with a row or more to spare leaves it under
-     * its groups.
+     * its groups. One a few pixels short takes them from the lines, and scrolls only when they can't give enough.
      */
     private fillRows(): void {
         const card = this.renderRoot.querySelector<HTMLElement>("ha-card");
@@ -346,11 +366,14 @@ export class NetworkDevicesCard extends LitElement {
         const bottom = end ? end.getBoundingClientRect().bottom : top;
         const content = (bottom - top) / scale + foot - (list ? this.share * this.lines : 0);
         const lines = this.tileLines;
-        const filled = held ? 0 : wholeRows(content - SLACK_PX);
+        let filled = held ? 0 : wholeRows(content - SLACK_PX);
+        // A few pixels over a whole row, the lines give them up rather than the card takes a row more.
+        const fewer = filled - ROW_WITH_GAP_PX;
+        if (fewer >= MIN_ROWS * ROW_WITH_GAP_PX - 8 && lineShare(fewer - content, lines) < 0) filled = fewer;
         let spare = held ? card.offsetHeight - content : filled - content;
         if (held && spare >= ROW_WITH_GAP_PX) spare = 0;
         if (filled !== this.filled) this.filled = filled;
-        const share = lines && spare > 0 ? spare / lines : 0;
+        const share = lineShare(spare, lines);
         if (Math.abs(share - this.share) > SLACK_PX) this.share = share;
         if (lines !== this.lines) this.lines = lines;
     }
@@ -735,7 +758,7 @@ export class NetworkDevicesCard extends LitElement {
                     --ndc-up: var(--success-color, #43a047);
                     --ndc-down: var(--error-color, #db4437);
                     --ndc-unknown: var(--secondary-text-color);
-                    /* What each line of tiles grows by to fill the card's rows, above and below it. */
+                    /* What each line of tiles grows or shrinks by to fill the card's rows, above and below it. */
                     --ndc-line-share: 0px;
                 }
 

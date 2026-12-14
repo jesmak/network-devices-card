@@ -124,8 +124,9 @@ the line under the title are cut short with an ellipsis, with the whole text as 
 
 On automatic rows in a sections view the card follows its content and takes whole rows, so the cards under it stay on
 the rows. The room left over is shared between the lines of tiles. Held to rows, in the layout tab or with `rows`, or to
-a `height` in pixels, the header stays in view and the groups scroll under it. The card never gets lower than three
-rows. The line is always one row.
+a `height` in pixels, the header stays in view and the groups scroll under it. When only a few pixels are missing, the
+lines of tiles sit a little closer instead, and the card neither scrolls nor takes a row more. The card never gets lower
+than three rows. The line is always one row.
 
 ## Examples
 
