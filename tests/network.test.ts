@@ -47,7 +47,6 @@ describe("ownStatus", () => {
         expect(ownStatus("device_tracker.phone", state("not_home"))).toBe("down");
         expect(ownStatus("light.wled", state("unavailable"))).toBe("down");
         expect(ownStatus("binary_sensor.ping", state("unknown"))).toBe("unknown");
-        expect(ownStatus("binary_sensor.missing", undefined)).toBe("down");
     });
 });
 
@@ -154,7 +153,7 @@ describe("entityName", () => {
                 .join(" ");
         expect(entityName(base, "binary_sensor.plug_status")).toBe("Kitchen plug");
         expect(entityName(base, "binary_sensor.loose")).toBe("Loose");
-        expect(entityName(base, "binary_sensor.missing")).toBe("binary_sensor.missing");
+        expect(entityName(base, "binary_sensor.missing")).toBe("missing");
     });
 });
 
@@ -169,6 +168,25 @@ describe("chained", () => {
             ],
         };
         expect(networkOf(hass(ALL_UP), skipping).gateways.map((gateway) => gateway.chained)).toEqual([false, false, true]);
+    });
+});
+
+describe("an entity Home Assistant doesn't have", () => {
+    it("has no tile, is told of once, and neither counts as down nor cuts anything off", () => {
+        const rest = { "binary_sensor.ap_b": "on", "binary_sensor.cam_b": "on" };
+        const twice = { ...config, groups: [...config.groups!, { devices: [{ entity: "binary_sensor.cam_a" }, { entity: "" }] }] };
+        const network = networkOf(hass(rest), twice);
+        expect(network.devices.map((device) => [device.key, device.status])).toEqual([
+            ["g1.1", "up"],
+            ["d0.1", "up"],
+        ]);
+        expect(network.missing).toEqual(["binary_sensor.router", "binary_sensor.ap_a", "binary_sensor.cam_a"]);
+        expect(network.cutOff).toEqual([]);
+        // The mesh keeps its name, and there is no arrow from a gateway that isn't drawn.
+        expect(network.gateways.map((gateway) => [gateway.name, gateway.mesh, gateway.chained])).toEqual([
+            ["router", false, false],
+            ["Wifi", true, false],
+        ]);
     });
 });
 

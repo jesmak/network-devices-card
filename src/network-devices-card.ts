@@ -14,13 +14,13 @@ import { centreIcon } from "./glyph";
 import type { HomeAssistant } from "./hass";
 import { cardSize, gridRows, heightStyle, removedOptions, rowsHeight, validHeight, validRows, wholeRows } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
-import { lineRest, lookHeader, lookLine, lookScroll, markBar, measureLine } from "./look";
+import { idsInfo, lineRest, lookHeader, lookLine, lookMessage, lookScroll, markBar, measureLine, problem } from "./look";
 import type { LineFit, LinePart } from "./look";
 import { faultOf, networkOf, watchedOf } from "./network";
 import type { DeviceView, GatewayView, GroupView, Network } from "./network";
 import { levelOf, shortName, summaryOf } from "./summary";
 import type { Level, Summary } from "./summary";
-import { LAYOUTS } from "./types";
+import { ICON_MODES, LAYOUTS, iconModeOf } from "./types";
 import type { NetworkDevicesCardConfig } from "./types";
 
 console.info(
@@ -46,6 +46,17 @@ registry.customCards.push({
     documentationURL: "https://github.com/jesmak/network-devices-card",
     preview: true,
 });
+
+/** The icon of the network's state, and the one while the card has a problem to tell instead. */
+const STATE_ICONS: Record<Level, string> = {
+    up: "mdi:check-network-outline",
+    down: "mdi:lan-disconnect",
+    unknown: "mdi:help-network-outline",
+};
+const STATELESS_ICON = "mdi:lan";
+
+/** The icon of entities that aren't there, as the shared problems have it. */
+const MISSING_ICON = "mdi:help-circle-outline";
 
 /** The least rows the card can be held to: the header, the line under it and a panel of one line of tiles. */
 const MIN_ROWS = 3;
@@ -124,6 +135,8 @@ function wellFormed(config: NetworkDevicesCardConfig): boolean {
     return (
         Boolean(config) &&
         text(config.title) &&
+        text(config.icon) &&
+        (config.icon_color == null || typeof config.icon_color === "boolean") &&
         (config.hide_scrollbar == null || typeof config.hide_scrollbar === "boolean") &&
         list(
             config.gateways,
@@ -166,7 +179,7 @@ export class NetworkDevicesCard extends LitElement {
     /** The device whose popup the click under way has just closed, so the same click doesn't open it again. */
     private dismissed?: string;
     private tileLines = 0;
-    private network: Network = { gateways: [], groups: [], devices: [], cutOff: [] };
+    private network: Network = { gateways: [], groups: [], devices: [], cutOff: [], missing: [] };
     private watched: string[] = [];
     private timer?: number;
     private frame?: number;
@@ -178,7 +191,7 @@ export class NetworkDevicesCard extends LitElement {
         new ScrollFade(
             this,
             () => (this.held() ? this.renderRoot.querySelectorAll<HTMLElement>(".list") : []),
-            () => (this.config?.hide_scrollbar === true ? "fade" : "both"),
+            () => this.config?.hide_scrollbar === true,
         );
     }
 
@@ -201,6 +214,9 @@ export class NetworkDevicesCard extends LitElement {
         const removed = removedOptions(config);
         if (removed.length) throw new Error(this.format(translate(language, "common.removed_options"), { options: removed.join(", ") }));
         if (config.layout != null && !LAYOUTS.includes(config.layout)) throw new Error(translate(language, "common.invalid_layout"));
+        if (config.icon_mode != null && !ICON_MODES.includes(config.icon_mode)) {
+            throw new Error(translate(language, "common.invalid_icon_mode"));
+        }
         if (!validRows(config, MIN_ROWS)) throw new Error(this.format(translate(language, "common.invalid_rows"), { min: MIN_ROWS }));
         if (!validHeight(config, MIN_ROWS)) {
             throw new Error(this.format(translate(language, "common.invalid_height"), { min: rowsHeight(MIN_ROWS) }));
@@ -361,12 +377,11 @@ export class NetworkDevicesCard extends LitElement {
         const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
         // The list grows to whatever height a held card gives it, so its content is what counts, less what the last render
         // gave the lines.
-        // Without devices the card ends at its message, as the hidden popup after it has no box.
-        const end = list ? (list.firstElementChild ?? list) : card.querySelector(":scope > .message");
-        const bottom = end ? end.getBoundingClientRect().bottom : top;
-        const content = (bottom - top) / scale + foot - (list ? this.share * this.lines : 0);
+        const bottom = (list?.firstElementChild ?? card).getBoundingClientRect().bottom;
+        const content = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
         const lines = this.tileLines;
-        let filled = held ? 0 : wholeRows(content - SLACK_PX);
+        // A problem's few words would otherwise take two rows or three by the card's width.
+        let filled = held ? 0 : Math.max(wholeRows(content - SLACK_PX), list ? 0 : rowsHeight(MIN_ROWS));
         // A few pixels over a whole row, the lines give them up rather than the card takes a row more.
         const fewer = filled - ROW_WITH_GAP_PX;
         if (fewer >= MIN_ROWS * ROW_WITH_GAP_PX - 8 && lineShare(fewer - content, lines) < 0) filled = fewer;
@@ -378,29 +393,73 @@ export class NetworkDevicesCard extends LitElement {
         if (lines !== this.lines) this.lines = lines;
     }
 
+    /** The card's height without the rows it fills, as a problem's text takes all of those. */
+    private bareHeight(card: HTMLElement): number {
+        const filled = card.style.minHeight;
+        card.style.minHeight = "";
+        const height = card.getBoundingClientRect().height;
+        card.style.minHeight = filled;
+        return height;
+    }
+
     protected render(): TemplateResult | typeof nothing {
         if (!this.config || !this.hass) return nothing;
+        const trouble = this.wholeTrouble();
+        if (trouble && this.isLine()) return html`<ha-card class="look-line">${trouble}</ha-card>`;
         const summary = summaryOf(this.network);
         if (this.isLine()) return this.renderLine(summary);
-        const { gateways, groups, devices } = this.network;
+        const { gateways, groups } = this.network;
         const classes = [this.held() ? "held" : "follows", this.narrow ? "narrow" : ""].filter(Boolean).join(" ");
         const share = this.share ? `--ndc-line-share: ${this.share}px` : "";
         const filled = this.filled && !this.held() ? `min-height: ${this.filled}px` : "";
         const style = [heightStyle(this.config, this.layout), filled, share].filter(Boolean).join("; ");
         return html`<ha-card class=${classes} style=${style}>
-            ${this.header(summary)}
             ${
-                devices.length
-                    ? html`<div class="list look-scroll">
-                          <div class="groups">
-                              ${this.gatewayPanel(gateways.filter((gateway) => gateway.nodes.length))}
-                              ${groups.map((group, index) => this.groupPanel(group, index))}
-                          </div>
-                      </div>`
-                    : html`<div class="message">${this.text("common.no_devices")}</div>`
+                trouble
+                    ? html`${this.troubleHeader()} ${trouble}`
+                    : html`${this.header(summary)} ${this.missingLine()}
+                          <div class="list look-scroll">
+                              <div class="groups">
+                                  ${this.gatewayPanel(gateways.filter((gateway) => gateway.nodes.length))}
+                                  ${groups.map((group, index) => this.groupPanel(group, index))}
+                              </div>
+                          </div>`
             }
             ${this.popup()}
         </ha-card>`;
+    }
+
+    /** Why the card has nothing at all to show, or nothing when at least one of its devices is there. */
+    private wholeTrouble(): TemplateResult | undefined {
+        const { devices, missing } = this.network;
+        if (devices.length) return undefined;
+        const beside = this.isLine();
+        return missing.length
+            ? problem("missing", this.count("common.missing", missing.length), { ids: missing, beside })
+            : problem("setup", this.text("common.no_devices"), { beside });
+    }
+
+    /** The entities that aren't there, on a line over the devices that are. */
+    private missingLine(): TemplateResult | typeof nothing {
+        const { missing } = this.network;
+        if (!missing.length) return nothing;
+        return html`<div class="look-message">
+            <ha-icon icon=${MISSING_ICON}></ha-icon>
+            <div class="look-message-text">
+                <span class="look-message-words">${this.count("common.missing", missing.length)}</span> ${idsInfo(missing)}
+            </div>
+        </div>`;
+    }
+
+    /** With a problem the header is the icon and the title alone, or left out when the card has neither. */
+    private troubleHeader(): TemplateResult | typeof nothing {
+        const title = this.cardTitle();
+        const disc = this.disc();
+        if (!title && disc === nothing) return nothing;
+        return html`<div class="look-header">
+            ${disc}
+            <div class="look-title" title=${title || nothing}>${title}</div>
+        </div>`;
     }
 
     /** The title or none, a space being none in the editor. */
@@ -413,9 +472,8 @@ export class NetworkDevicesCard extends LitElement {
     private header(summary: Summary): TemplateResult {
         const level = levelOf(summary);
         const title = this.cardTitle();
-        const devices = this.network.devices.length;
-        const words = devices ? this.words(summary) : nothing;
-        const plain = devices ? this.wordsText(summary) : "";
+        const words = this.words(summary);
+        const plain = this.wordsText(summary);
         return html`<div class="look-header">
                 ${this.disc(level)}
                 ${
@@ -423,15 +481,18 @@ export class NetworkDevicesCard extends LitElement {
                         ? html`<div class="look-title" title=${title}>${title}</div>`
                         : html`<div class="look-title untitled" title=${plain}>${words}</div>`
                 }
-                ${devices ? this.pill(summary) : nothing}
+                ${this.pill(summary)}
             </div>
-            ${title && devices ? html`<div class="look-sub" title=${plain}>${words}</div>` : nothing}`;
+            ${title ? html`<div class="look-sub" title=${plain}>${words}</div>` : nothing}`;
     }
 
-    private disc(level: Level): TemplateResult {
-        const icon =
-            level === "down" ? "mdi:lan-disconnect" : level === "unknown" ? "mdi:help-network-outline" : "mdi:check-network-outline";
-        return html`<span class="look-disc ${level}">${this.icon(icon)}</span>`;
+    /** The icon of the network's state, or the user's own, in the state's colour unless the user has turned it off. */
+    private disc(level?: Level): TemplateResult | typeof nothing {
+        const { icon, icon_color: color } = this.config!;
+        const custom = iconModeOf(this.config!) === "custom";
+        if (custom && !icon) return nothing;
+        const picture = custom ? icon! : level ? STATE_ICONS[level] : STATELESS_ICON;
+        return html`<span class="look-disc ${color === false ? "" : (level ?? "")}">${this.icon(picture)}</span>`;
     }
 
     /** The count at the header's right: all of them, the ones that don't answer, or the gateway cut off. */
@@ -538,11 +599,15 @@ export class NetworkDevicesCard extends LitElement {
                 main = this.format(this.text("card.summary_unknown"), { unknown: summary.unknown, count: summary.count });
                 break;
             default:
-                main = this.network.devices.length ? this.count("card.summary_up", summary.count) : this.text("common.no_devices");
+                main = this.count("card.summary_up", summary.count);
         }
-        const classes = ["as-line", "look-line", `look-fit-${this.lineFit.rest}`];
+        const { missing } = this.network;
+        if (missing.length) {
+            parts.push({ icon: MISSING_ICON, title: `${this.count("common.missing", missing.length)}\n${missing.join(", ")}` });
+        }
+        const classes = ["look-line", `look-fit-${this.lineFit.rest}`];
         return html`<ha-card class=${classes.join(" ")}>
-            ${this.network.devices.length ? this.disc(level) : nothing}
+            ${this.disc(level)}
             <span class="look-line-main ${level}" title=${main}>${main}</span>
             ${lineRest(parts, this.lineFit)}
         </ha-card>`;
@@ -752,6 +817,7 @@ export class NetworkDevicesCard extends LitElement {
             lookHeader,
             lookScroll,
             lookLine,
+            lookMessage,
             fadeStyles,
             css`
                 :host {
@@ -848,9 +914,9 @@ export class NetworkDevicesCard extends LitElement {
                     background: color-mix(in srgb, var(--ndc-down) 15%, transparent);
                 }
 
-                .message {
-                    font-size: 13px;
-                    color: var(--secondary-text-color);
+                /* The card's own gap is over it, also after a header without a line under it. */
+                .look-header + .look-message:not(.look-middle) {
+                    margin-top: 0;
                 }
 
                 .panel {

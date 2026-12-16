@@ -40,6 +40,8 @@ export interface Network {
     devices: DeviceView[];
     /** The gateways that can be reached but don't answer, so everything behind them is unknown. */
     cutOff: GatewayView[];
+    /** The entities Home Assistant doesn't have. They are told of on their own, as whether they answer can't be said. */
+    missing: string[];
 }
 
 /** A configuration fault, as a translation key and the values for its placeholders. */
@@ -82,9 +84,9 @@ export function faultOf(config: NetworkDevicesCardConfig): Fault | undefined {
     return undefined;
 }
 
-/** Whether a device answers by its own entity alone. A missing entity doesn't answer. */
-export function ownStatus(entityId: string, state: HassEntity | undefined): Status {
-    if (!state || state.state === "unavailable") return "down";
+/** Whether a device answers by its own entity alone. */
+export function ownStatus(entityId: string, state: HassEntity): Status {
+    if (state.state === "unavailable") return "down";
     if (state.state === "unknown") return "unknown";
     // Only a connectivity sensor's off and a tracker's away mean gone: a light that is off still answers.
     const domain = entityId.split(".")[0];
@@ -95,7 +97,7 @@ export function ownStatus(entityId: string, state: HassEntity | undefined): Stat
 
 /**
  * A device's name, from its entity: the device's own name where it has one, as a tile stands for the whole device and the
- * entity's own name ("Status") says nothing more.
+ * entity's own name ("Status") says nothing more. An entity without a name is its ID in words, as in Home Assistant.
  */
 export function entityName(hass: HomeAssistant, entityId: string): string {
     const state = hass.states[entityId];
@@ -104,19 +106,22 @@ export function entityName(hass: HomeAssistant, entityId: string): string {
             (hass.formatEntityName?.(state, [{ type: "device" }]) ||
                 hass.formatEntityName?.(state, [{ type: "device" }, { type: "entity" }]))) ||
         state?.attributes.friendly_name;
-    return typeof name === "string" && name ? name : entityId;
+    return typeof name === "string" && name ? name : entityId.slice(entityId.indexOf(".") + 1).replaceAll("_", " ");
 }
 
 /** The card's network as it stands. The configuration is expected to have passed `faultOf`. */
 export function networkOf(hass: HomeAssistant, config: NetworkDevicesCardConfig): Network {
     const gateways = config.gateways ?? [];
     const byId = new Map(gateways.map((gateway) => [gateway.id, gateway]));
+    const missing = new Set(watchedOf(config).filter((entity) => entity && !hass.states[entity]));
+    const there = (gateway: GatewayConfig) => nodesOf(gateway).filter((node) => !missing.has(node.entity));
     const answering = new Map<string, boolean>();
-    // A gateway answers while any of its nodes does, or might. One with no nodes never cuts anything off.
+    // A gateway answers while any of its nodes does, or might. One with no nodes, or none that is there, never cuts
+    // anything off.
     const answers = (gateway: GatewayConfig) => {
         if (!answering.has(gateway.id)) {
-            const nodes = nodesOf(gateway);
-            answering.set(gateway.id, !nodes.length || nodes.some((node) => ownStatus(node.entity, hass.states[node.entity]) !== "down"));
+            const nodes = there(gateway);
+            answering.set(gateway.id, !nodes.length || nodes.some((node) => ownStatus(node.entity, hass.states[node.entity]!) !== "down"));
         }
         return answering.get(gateway.id)!;
     };
@@ -127,12 +132,17 @@ export function networkOf(hass: HomeAssistant, config: NetworkDevicesCardConfig)
     };
     const name = (gateway: GatewayConfig) => {
         const nodes = nodesOf(gateway);
-        return gateway.name || (nodes.length === 1 ? nodes[0]!.name || entityName(hass, nodes[0]!.entity) : gateway.id);
+        return (
+            gateway.name ||
+            (nodes.length === 1 && (nodes[0]!.name || !missing.has(nodes[0]!.entity))
+                ? nodes[0]!.name || entityName(hass, nodes[0]!.entity)
+                : gateway.id)
+        );
     };
     const device = (key: string, config: Omit<DeviceConfig, "via">, via: string | undefined): DeviceView => {
-        const state = hass.states[config.entity];
-        const since = state ? Date.parse(state.last_changed) : NaN;
-        const icon = config.icon || (typeof state?.attributes.icon === "string" ? state.attributes.icon : DEFAULT_ICON);
+        const state = hass.states[config.entity]!;
+        const since = Date.parse(state.last_changed);
+        const icon = config.icon || (typeof state.attributes.icon === "string" ? state.attributes.icon : DEFAULT_ICON);
         const gateway = via === undefined ? undefined : byId.get(via);
         return {
             key,
@@ -150,7 +160,7 @@ export function networkOf(hass: HomeAssistant, config: NetworkDevicesCardConfig)
         return {
             id: gateway.id,
             name: name(gateway),
-            nodes: nodes.map((node, n) => device(`g${index}.${n}`, node, gateway.via)),
+            nodes: nodes.flatMap((node, n) => (missing.has(node.entity) ? [] : [device(`g${index}.${n}`, node, gateway.via)])),
             mesh: nodes.length > 1,
             chained:
                 gateway.via !== undefined &&
@@ -158,14 +168,16 @@ export function networkOf(hass: HomeAssistant, config: NetworkDevicesCardConfig)
                     gateways
                         .slice(0, index)
                         .reverse()
-                        .find((before) => nodesOf(before).length)?.id,
+                        .find((before) => there(before).length)?.id,
         };
     });
     const groups = (config.groups ?? []).map((group, index) => ({
         ...(group.name ? { name: group.name } : {}),
-        // A device whose entity isn't picked yet, as the editor adds one, isn't drawn. It keeps its place for the keys.
+        // A device whose entity isn't there, or isn't picked yet, as the editor adds one, isn't drawn. The others' keys stay.
         devices: (group.devices ?? [])
-            .map((entry, n) => (entry.entity ? device(`d${index}.${n}`, entry, entry.via ?? group.via) : undefined))
+            .map((entry, n) =>
+                entry.entity && !missing.has(entry.entity) ? device(`d${index}.${n}`, entry, entry.via ?? group.via) : undefined,
+            )
             .filter((view): view is DeviceView => view !== undefined),
     }));
     return {
@@ -173,6 +185,7 @@ export function networkOf(hass: HomeAssistant, config: NetworkDevicesCardConfig)
         groups,
         devices: [...gatewayViews.flatMap((gateway) => gateway.nodes), ...groups.flatMap((group) => group.devices)],
         cutOff: gatewayViews.filter((_, index) => open(gateways[index]!.via) && !answers(gateways[index]!)),
+        missing: [...missing],
     };
 }
 

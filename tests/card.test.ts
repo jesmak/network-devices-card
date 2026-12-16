@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { NetworkDevicesCard, drawnScale, lineShare, wrappedLines } from "../src/network-devices-card";
+import { LAYOUTS } from "../src/types";
+import type { NetworkDevicesCardConfig } from "../src/types";
 
 const type = "custom:network-devices-card";
 
@@ -15,6 +17,8 @@ describe("setConfig", () => {
             { type, gateways: [{ id: "a", nodes: [{ entity: "x.y", via: "a" }] }] },
             { type, title: 5 },
             { type, hide_scrollbar: "yes" },
+            { type, icon: 5 },
+            { type, icon_color: "no" },
         ]) {
             expect(() => card.setConfig(config as never)).toThrow("Invalid configuration");
         }
@@ -24,6 +28,10 @@ describe("setConfig", () => {
         expect(() => new NetworkDevicesCard().setConfig({ type, height_mode: "fixed", row_step: "half" } as never)).toThrow(
             "height_mode, row_step",
         );
+    });
+
+    it("turns down an icon mode it doesn't have", () => {
+        expect(() => new NetworkDevicesCard().setConfig({ type, icon_mode: "state" } as never)).toThrow("Invalid icon_mode");
     });
 
     it("turns down a layout it doesn't have", () => {
@@ -60,6 +68,71 @@ describe("setConfig", () => {
                 groups: [{ name: "Cameras", via: "router", devices: [{ entity: "binary_sensor.cam", label: "Gate" }] }],
             }),
         ).not.toThrow();
+    });
+});
+
+async function drawn(states: Record<string, string>, config: Partial<NetworkDevicesCardConfig>): Promise<ShadowRoot> {
+    const card = new NetworkDevicesCard();
+    card.setConfig({ type, ...config });
+    card.hass = {
+        locale: { language: "en" },
+        callService: async () => undefined,
+        states: Object.fromEntries(
+            Object.entries(states).map(([entity_id, state]) => [
+                entity_id,
+                { entity_id, state, last_changed: "2026-03-14T10:00:00+00:00", attributes: { friendly_name: "Porch" } },
+            ]),
+        ),
+    };
+    document.body.append(card);
+    await card.updateComplete;
+    return card.shadowRoot!;
+}
+
+const groups = [{ devices: [{ entity: "binary_sensor.a" }, { entity: "binary_sensor.b" }] }];
+
+describe("the icon", () => {
+    it("is the state's in its colour, the user's own or none, in both layouts", async () => {
+        for (const layout of LAYOUTS) {
+            const icon = async (config: Partial<NetworkDevicesCardConfig>, state = "off") => {
+                const root = await drawn({ "binary_sensor.a": "on", "binary_sensor.b": state }, { layout, groups, ...config });
+                const disc = root.querySelector("ha-card .look-disc");
+                return disc && [disc.querySelector("ha-icon")!.getAttribute("icon"), disc.classList.contains("down")];
+            };
+            expect(await icon({}), layout).toEqual(["mdi:lan-disconnect", true]);
+            expect(await icon({}, "on"), layout).toEqual(["mdi:check-network-outline", false]);
+            expect(await icon({ icon_color: false }), layout).toEqual(["mdi:lan-disconnect", false]);
+            expect(await icon({ icon: "mdi:router-network" }), layout).toEqual(["mdi:router-network", true]);
+            expect(await icon({ icon: "mdi:router-network", icon_mode: "auto" }), layout).toEqual(["mdi:lan-disconnect", true]);
+            expect(await icon({ icon_mode: "custom" }), layout).toBeNull();
+        }
+    });
+});
+
+describe("a problem", () => {
+    const said = (root: ShadowRoot) => [
+        root.querySelector(".look-message-words")?.textContent,
+        [...root.querySelectorAll(".look-ids div")].map((id) => id.textContent),
+        root.querySelector(".look-middle") !== null,
+    ];
+
+    it("takes the card's middle when there is nothing else to show, under only its icon and title", async () => {
+        for (const layout of LAYOUTS) {
+            expect(said(await drawn({}, { layout })), layout).toEqual(["Add the devices in the card's settings", [], true]);
+            const root = await drawn({}, { layout, groups });
+            expect(said(root), layout).toEqual(["2 entities not found", ["binary_sensor.a", "binary_sensor.b"], true]);
+            expect(root.querySelector(".pill, .look-sub, .list"), layout).toBeNull();
+        }
+        expect((await drawn({}, { title: " ", icon_mode: "custom" })).querySelector(".look-header")).toBeNull();
+    });
+
+    it("is told beside the devices that are there, on a line or as an icon", async () => {
+        const some = { "binary_sensor.a": "on" };
+        const root = await drawn(some, { groups });
+        expect(said(root)).toEqual(["Entity not found", ["binary_sensor.b"], false]);
+        expect(root.querySelectorAll(".tile")).toHaveLength(1);
+        const line = await drawn(some, { groups, layout: "line" });
+        expect(line.querySelector(".look-rest-long ha-icon")?.getAttribute("title")).toBe("Entity not found\nbinary_sensor.b");
     });
 });
 
