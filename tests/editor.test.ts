@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dropVia, freeId, moveDevice, renameGateway, tidyGateway, tidyGroup, tidyTop } from "../src/editor";
+import { dropVia, freeId, moveDevice, renameGateway, tidyGateway, tidyGroup, tidyTop, topSchema } from "../src/editor";
 import { typedOnly } from "../src/editor-parts";
 import type { NetworkDevicesCardConfig } from "../src/types";
 
@@ -46,6 +46,27 @@ describe("tidying and new ids", () => {
     it("gives a new gateway an id nobody has", () => {
         expect(freeId([{ id: "gateway1" }, { id: "gateway3" }], "gateway")).toBe("gateway4");
         expect(freeId([{ id: "router" }, { id: "gateway2" }], "gateway")).toBe("gateway3");
+    });
+});
+
+describe("the icon's fields", () => {
+    const type = "custom:network-devices-card";
+    const fields = (config: Partial<NetworkDevicesCardConfig>) =>
+        topSchema({ type, ...config }, (key) => key).map((entry) => (entry as { name: string }).name);
+
+    it("ask for an icon only in the custom mode, and for its colour only while there is one", () => {
+        expect(fields({})).toEqual(["layout", "title", "icon_mode", "icon_color"]);
+        expect(fields({ icon_mode: "custom" })).toEqual(["layout", "title", "icon_mode", "icon"]);
+        expect(fields({ icon: "mdi:lan", layout: "line" })).toEqual(["layout", "icon_mode", "icon", "icon_color"]);
+    });
+
+    it("leave the defaults out, and the icon with the automatic mode", () => {
+        expect(tidyTop({ type, layout: "full", icon_mode: "auto", icon: "mdi:lan", icon_color: true })).toEqual({ type });
+        expect(tidyTop({ type, icon_mode: "custom", icon: "", icon_color: false })).toEqual({
+            type,
+            icon_mode: "custom",
+            icon_color: false,
+        });
     });
 });
 

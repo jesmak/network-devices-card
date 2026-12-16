@@ -1,17 +1,17 @@
 /**
- * The card's visual editor: its layout and title, then the gateways and the groups, each opening its own settings under
+ * The card's visual editor: its layout, title and icon, then the gateways and the groups, each opening its own settings under
  * it. The rows or height a card is held to where there is no layout tab, and hiding the scrollbar, are set in YAML only.
  */
 import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { editorList, editorListStyle, editorTools, helperOf, layoutField, Typing, typedOnly } from "./editor-parts";
+import { dropdown, editorList, editorListStyle, editorTools, helperOf, layoutField, Typing, typedOnly } from "./editor-parts";
 import type { ItemRow } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { entityName, nodesOf } from "./network";
-import { LAYOUTS } from "./types";
+import { ICON_MODES, LAYOUTS, iconModeOf } from "./types";
 import type { DeviceConfig, GatewayConfig, GroupConfig, NetworkDevicesCardConfig } from "./types";
 
 interface SchemaEntry {
@@ -46,6 +46,9 @@ function deviceSchema(gateways: GatewayConfig[]): unknown[] {
     ];
 }
 
+/** The card's own icon has texts of its own, as a gateway's or a device's icon left empty is the default one. */
+const TOP_TEXTS: Record<string, string> = { icon: "card_icon" };
+
 /** A device's fields share their texts with a gateway's, except these. */
 const DEVICE_TEXTS: Record<string, string> = { name: "device_name", via: "device_via" };
 
@@ -69,9 +72,16 @@ function groupSchema(gateways: GatewayConfig[]): unknown[] {
     ];
 }
 
-/** The layout, and the title on a layout that has one. */
-function topSchema(line: boolean, text: (key: string) => string): unknown[] {
-    return [layoutField(LAYOUTS, text), ...(line ? [] : [{ name: "title", selector: { text: {} } }])];
+/** The layout, the title on a layout that has one, and the icon, whose colour is asked only while there is one. */
+export function topSchema(config: NetworkDevicesCardConfig, text: (key: string) => string): unknown[] {
+    const custom = iconModeOf(config) === "custom";
+    return [
+        layoutField(LAYOUTS, text),
+        ...(config.layout === "line" ? [] : [{ name: "title", selector: { text: {} } }]),
+        dropdown("icon_mode", ICON_MODES, text),
+        ...(custom ? [{ name: "icon", selector: { icon: {} } }] : []),
+        ...(custom && !config.icon ? [] : [{ name: "icon_color", selector: { boolean: {} } }]),
+    ];
 }
 
 const empty = (value: unknown) =>
@@ -163,6 +173,13 @@ export function moveDevice(config: NetworkDevicesCardConfig, from: number, index
 export function tidyTop(value: NetworkDevicesCardConfig): NetworkDevicesCardConfig {
     const config = { ...value };
     if (config.layout === LAYOUTS[0]) delete config.layout;
+    // The card's own icon needs no icon, and an icon kept in the YAML would turn the mode back.
+    if (config.icon_mode === ICON_MODES[0]) {
+        delete config.icon_mode;
+        delete config.icon;
+    }
+    if (!config.icon) delete config.icon;
+    if (config.icon_color !== false) delete config.icon_color;
     return config;
 }
 
@@ -197,13 +214,18 @@ export class NetworkDevicesCardEditor extends LitElement {
         const form = (schema: unknown[]) =>
             html`<ha-form
                 .hass=${this.hass}
-                .data=${{ ...this.config, layout: this.config.layout ?? LAYOUTS[0] }}
+                .data=${{
+                    ...this.config,
+                    layout: this.config.layout ?? LAYOUTS[0],
+                    icon_mode: iconModeOf(this.config),
+                    icon_color: this.config.icon_color ?? true,
+                }}
                 .schema=${schema}
-                .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry: SchemaEntry) => this.helper(entry.name)}
+                .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${TOP_TEXTS[entry.name] ?? entry.name}`)}
+                .computeHelper=${(entry: SchemaEntry) => this.helper(TOP_TEXTS[entry.name] ?? entry.name)}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-        const schema = topSchema(this.config.layout === "line", (key) => this.text(key));
+        const schema = topSchema(this.config, (key) => this.text(key));
         return html`${form(schema)} ${this.list("gateway")} ${this.list("group")}`;
     }
 
@@ -496,7 +518,7 @@ export class NetworkDevicesCardEditor extends LitElement {
     }
 
     private helper(name: string): string | undefined {
-        return helperOf((key) => this.text(key), name);
+        return helperOf((key) => this.text(key), name, this.text("common.title"));
     }
 
     private language(): string {

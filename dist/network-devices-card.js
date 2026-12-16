@@ -645,10 +645,10 @@ var i6 = e5(class extends i5 {
 var CARD_VERSION = "1.0.0";
 
 // src/editor-parts.ts
-function helperOf(text, name) {
+function helperOf(text, name, title = "") {
   const key = `editor.${name}_helper`;
   const helper = text(key);
-  return helper === key ? void 0 : helper;
+  return helper === key ? void 0 : helper.replace("{title}", () => title);
 }
 function dropdown(name, values, text) {
   return {
@@ -874,12 +874,15 @@ var en_default = {
     description: "Which devices of your network answer, in groups, behind gateways and wifi meshes",
     title: "Network",
     no_devices: "Add the devices in the card's settings",
+    missing_one: "Entity not found",
+    missing_other: "{count} entities not found",
     invalid_configuration: "Invalid configuration",
     duplicate_gateway: "Two gateways have the id {id}",
     unknown_via: "No gateway has the id {via} that a via names",
     via_loop: "The gateway {id} ends up behind itself",
     removed_options: "These options are no longer in use, {options}. Remove them.",
     invalid_layout: "Invalid layout. It must be full or line.",
+    invalid_icon_mode: "Invalid icon_mode. It must be auto or custom.",
     invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
     invalid_height: "Invalid height. It must be a number of pixels, at least {min}."
   },
@@ -915,7 +918,13 @@ var en_default = {
   },
   editor: {
     title: "Title",
-    title_helper: "Left empty, the title shown is Network. If a space is set as its content, the title is hidden.",
+    title_helper: "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. In place of a hidden title, the status of the devices is shown.",
+    icon_mode: "Icon",
+    icon_mode_auto: "Automatic",
+    icon_mode_custom: "Custom",
+    card_icon: "Custom icon",
+    card_icon_helper: "Left empty, no icon is shown",
+    icon_color: "Colour the icon by state",
     gateways: "Gateways",
     gateways_none: "No gateways",
     gateway_add: "Add a gateway",
@@ -971,12 +980,15 @@ var fi_default = {
     description: "Mitk\xE4 verkon laitteet vastaavat, ryhmiss\xE4, yhdysk\xE4yt\xE4vien ja wifi-meshien takana",
     title: "Verkko",
     no_devices: "Lis\xE4\xE4 laitteet kortin asetuksista",
+    missing_one: "Entiteetti\xE4 ei l\xF6ydy",
+    missing_other: "{count} entiteetti\xE4 ei l\xF6ydy",
     invalid_configuration: "Virheelliset asetukset",
     duplicate_gateway: "Kahdella yhdysk\xE4yt\xE4v\xE4ll\xE4 on tunnus {id}",
     unknown_via: "Mill\xE4\xE4n yhdysk\xE4yt\xE4v\xE4ll\xE4 ei ole tunnusta {via}, joka on annettu via-kohdassa",
     via_loop: "Yhdysk\xE4yt\xE4v\xE4 {id} p\xE4\xE4tyy itsens\xE4 taakse",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne.",
     invalid_layout: "Virheellinen layout. Sen on oltava full tai line.",
+    invalid_icon_mode: "Virheellinen icon_mode. Sen on oltava auto tai custom.",
     invalid_rows: "Virheellinen rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
     invalid_height: "Virheellinen height. Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}."
   },
@@ -1012,7 +1024,13 @@ var fi_default = {
   },
   editor: {
     title: "Otsikko",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n Verkko. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan.",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n {title}. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Piilotetun otsikon paikalla n\xE4ytet\xE4\xE4n laitteiden tilanne.",
+    icon_mode: "Kuvake",
+    icon_mode_auto: "Automaattinen",
+    icon_mode_custom: "Oma",
+    card_icon: "Oma kuvake",
+    card_icon_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvaketta ei n\xE4ytet\xE4",
+    icon_color: "V\xE4rit\xE4 kuvake tilan mukaan",
     gateways: "Yhdysk\xE4yt\xE4v\xE4t",
     gateways_none: "Ei yhdysk\xE4yt\xE4vi\xE4",
     gateway_add: "Lis\xE4\xE4 yhdysk\xE4yt\xE4v\xE4",
@@ -1125,7 +1143,7 @@ function faultOf(config) {
   return void 0;
 }
 function ownStatus(entityId, state) {
-  if (!state || state.state === "unavailable") return "down";
+  if (state.state === "unavailable") return "down";
   if (state.state === "unknown") return "unknown";
   const domain = entityId.split(".")[0];
   if (domain === "binary_sensor" && state.state === "off") return "down";
@@ -1135,15 +1153,17 @@ function ownStatus(entityId, state) {
 function entityName(hass, entityId) {
   const state = hass.states[entityId];
   const name = state && (hass.formatEntityName?.(state, [{ type: "device" }]) || hass.formatEntityName?.(state, [{ type: "device" }, { type: "entity" }])) || state?.attributes.friendly_name;
-  return typeof name === "string" && name ? name : entityId;
+  return typeof name === "string" && name ? name : entityId.slice(entityId.indexOf(".") + 1).replaceAll("_", " ");
 }
 function networkOf(hass, config) {
   const gateways = config.gateways ?? [];
   const byId = new Map(gateways.map((gateway) => [gateway.id, gateway]));
+  const missing = new Set(watchedOf(config).filter((entity) => entity && !hass.states[entity]));
+  const there = (gateway) => nodesOf(gateway).filter((node) => !missing.has(node.entity));
   const answering = /* @__PURE__ */ new Map();
   const answers = (gateway) => {
     if (!answering.has(gateway.id)) {
-      const nodes = nodesOf(gateway);
+      const nodes = there(gateway);
       answering.set(gateway.id, !nodes.length || nodes.some((node) => ownStatus(node.entity, hass.states[node.entity]) !== "down"));
     }
     return answering.get(gateway.id);
@@ -1154,12 +1174,12 @@ function networkOf(hass, config) {
   };
   const name = (gateway) => {
     const nodes = nodesOf(gateway);
-    return gateway.name || (nodes.length === 1 ? nodes[0].name || entityName(hass, nodes[0].entity) : gateway.id);
+    return gateway.name || (nodes.length === 1 && (nodes[0].name || !missing.has(nodes[0].entity)) ? nodes[0].name || entityName(hass, nodes[0].entity) : gateway.id);
   };
   const device = (key, config2, via) => {
     const state = hass.states[config2.entity];
-    const since = state ? Date.parse(state.last_changed) : NaN;
-    const icon = config2.icon || (typeof state?.attributes.icon === "string" ? state.attributes.icon : DEFAULT_ICON);
+    const since = Date.parse(state.last_changed);
+    const icon = config2.icon || (typeof state.attributes.icon === "string" ? state.attributes.icon : DEFAULT_ICON);
     const gateway = via === void 0 ? void 0 : byId.get(via);
     return {
       key,
@@ -1177,21 +1197,24 @@ function networkOf(hass, config) {
     return {
       id: gateway.id,
       name: name(gateway),
-      nodes: nodes.map((node, n5) => device(`g${index}.${n5}`, node, gateway.via)),
+      nodes: nodes.flatMap((node, n5) => missing.has(node.entity) ? [] : [device(`g${index}.${n5}`, node, gateway.via)]),
       mesh: nodes.length > 1,
-      chained: gateway.via !== void 0 && gateway.via === gateways.slice(0, index).reverse().find((before) => nodesOf(before).length)?.id
+      chained: gateway.via !== void 0 && gateway.via === gateways.slice(0, index).reverse().find((before) => there(before).length)?.id
     };
   });
   const groups = (config.groups ?? []).map((group, index) => ({
     ...group.name ? { name: group.name } : {},
-    // A device whose entity isn't picked yet, as the editor adds one, isn't drawn. It keeps its place for the keys.
-    devices: (group.devices ?? []).map((entry, n5) => entry.entity ? device(`d${index}.${n5}`, entry, entry.via ?? group.via) : void 0).filter((view) => view !== void 0)
+    // A device whose entity isn't there, or isn't picked yet, as the editor adds one, isn't drawn. The others' keys stay.
+    devices: (group.devices ?? []).map(
+      (entry, n5) => entry.entity && !missing.has(entry.entity) ? device(`d${index}.${n5}`, entry, entry.via ?? group.via) : void 0
+    ).filter((view) => view !== void 0)
   }));
   return {
     gateways: gatewayViews,
     groups,
     devices: [...gatewayViews.flatMap((gateway) => gateway.nodes), ...groups.flatMap((group) => group.devices)],
-    cutOff: gatewayViews.filter((_2, index) => open(gateways[index].via) && !answers(gateways[index]))
+    cutOff: gatewayViews.filter((_2, index) => open(gateways[index].via) && !answers(gateways[index])),
+    missing: [...missing]
   };
 }
 function watchedOf(config) {
@@ -1203,6 +1226,10 @@ function watchedOf(config) {
 
 // src/types.ts
 var LAYOUTS = ["full", "line"];
+var ICON_MODES = ["auto", "custom"];
+function iconModeOf(config) {
+  return config.icon_mode ?? (config.icon ? "custom" : "auto");
+}
 
 // src/editor.ts
 function viaSelector(gateways, except) {
@@ -1226,6 +1253,7 @@ function deviceSchema(gateways) {
     { name: "via", selector: viaSelector(gateways) }
   ];
 }
+var TOP_TEXTS = { icon: "card_icon" };
 var DEVICE_TEXTS = { name: "device_name", via: "device_via" };
 function gatewaySchema(gateways, index, text) {
   return [
@@ -1244,8 +1272,15 @@ function groupSchema(gateways) {
     { name: "group_via", selector: viaSelector(gateways) }
   ];
 }
-function topSchema(line, text) {
-  return [layoutField(LAYOUTS, text), ...line ? [] : [{ name: "title", selector: { text: {} } }]];
+function topSchema(config, text) {
+  const custom = iconModeOf(config) === "custom";
+  return [
+    layoutField(LAYOUTS, text),
+    ...config.layout === "line" ? [] : [{ name: "title", selector: { text: {} } }],
+    dropdown("icon_mode", ICON_MODES, text),
+    ...custom ? [{ name: "icon", selector: { icon: {} } }] : [],
+    ...custom && !config.icon ? [] : [{ name: "icon_color", selector: { boolean: {} } }]
+  ];
 }
 var empty = (value) => value === void 0 || value === null || String(value).trim() === "" || Array.isArray(value) && value.length === 0;
 function tidy(value) {
@@ -1309,6 +1344,12 @@ function moveDevice(config, from, index, to) {
 function tidyTop(value) {
   const config = { ...value };
   if (config.layout === LAYOUTS[0]) delete config.layout;
+  if (config.icon_mode === ICON_MODES[0]) {
+    delete config.icon_mode;
+    delete config.icon;
+  }
+  if (!config.icon) delete config.icon;
+  if (config.icon_color !== false) delete config.icon_color;
   return config;
 }
 function freeId(gateways, base) {
@@ -1333,13 +1374,18 @@ var NetworkDevicesCardEditor = class extends i4 {
     if (!this.hass) return A;
     const form = (schema2) => b2`<ha-form
                 .hass=${this.hass}
-                .data=${{ ...this.config, layout: this.config.layout ?? LAYOUTS[0] }}
+                .data=${{
+      ...this.config,
+      layout: this.config.layout ?? LAYOUTS[0],
+      icon_mode: iconModeOf(this.config),
+      icon_color: this.config.icon_color ?? true
+    }}
                 .schema=${schema2}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => this.helper(entry.name)}
+                .computeLabel=${(entry) => this.text(`editor.${TOP_TEXTS[entry.name] ?? entry.name}`)}
+                .computeHelper=${(entry) => this.helper(TOP_TEXTS[entry.name] ?? entry.name)}
                 @value-changed=${this.valueChanged}
             ></ha-form>`;
-    const schema = topSchema(this.config.layout === "line", (key) => this.text(key));
+    const schema = topSchema(this.config, (key) => this.text(key));
     return b2`${form(schema)} ${this.list("gateway")} ${this.list("group")}`;
   }
   items(kind) {
@@ -1591,7 +1637,7 @@ var NetworkDevicesCardEditor = class extends i4 {
     return translate(this.language(), key);
   }
   helper(name) {
-    return helperOf((key) => this.text(key), name);
+    return helperOf((key) => this.text(key), name, this.text("common.title"));
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
@@ -1708,10 +1754,10 @@ function markFade(part) {
 }
 var onScroll = (event) => markFade(event.currentTarget);
 var ScrollFade = class {
-  constructor(host, parts, indicator) {
+  constructor(host, parts, hidesBar = () => false) {
     this.host = host;
     this.parts = parts;
-    this.indicator = indicator;
+    this.hidesBar = hidesBar;
     /** Each followed part with the children whose size it watches. */
     this.followed = /* @__PURE__ */ new Map();
     this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
@@ -1740,8 +1786,8 @@ var ScrollFade = class {
     }
   }
   follow() {
-    const indicator = this.indicator();
-    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
+    const hidesBar = this.hidesBar();
+    const now = new Set(this.parts());
     for (const part of [...this.followed.keys()]) {
       if (!now.has(part)) {
         this.forget(part);
@@ -1753,7 +1799,7 @@ var ScrollFade = class {
         this.resized?.observe(part);
       }
       part.classList.add("fades");
-      part.classList.toggle("scroll-hidden", indicator === "fade");
+      part.classList.toggle("scroll-hidden", hidesBar);
       const before = this.followed.get(part) ?? [];
       const children = [...part.children];
       before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
@@ -1904,8 +1950,9 @@ var lookScroll = /* @__PURE__ */ (() => i`
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: auto;
-        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
-        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        --look-before-bar: max(4px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
+        padding-inline-end: var(--look-before-bar);
     }
 
     .look-scroll::-webkit-scrollbar {
@@ -1948,9 +1995,11 @@ var lookLine = /* @__PURE__ */ (() => i`
     }
 
     /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
-       card's inside and its content sits below the middle. */
+       card's inside and its content sits below the middle. A panel view and some themes set the border's width to a 0
+       without a unit, which makes the sum invalid, so the least height fills the card where a line has no disc. */
     .look-line.look-line-inset {
         height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+        min-height: min(56px, 100%);
     }
 
     .look-line-main {
@@ -2083,6 +2132,205 @@ function measureLine(root, drawn) {
   const rest = empty2(long) || !cut(long) ? "words" : !empty2(short) && !cut(short) ? "icons" : "none";
   return { rest, label };
 }
+var PROBLEM_ICONS = {
+  /** Nothing has been chosen in the card's settings yet. */
+  setup: "mdi:cog-outline",
+  /** What is chosen doesn't exist, or the card can't draw it. */
+  missing: "mdi:help-circle-outline",
+  /** It exists, but has no data right now. */
+  unavailable: "mdi:cloud-off-outline"
+};
+var IDS_GAP_PX = 6;
+var IDS_EDGE_PX = 8;
+var lookMessage = /* @__PURE__ */ (() => i`
+    .look-message {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+
+    .look-message > ha-icon {
+        flex: none;
+        display: flex;
+    }
+
+    .look-message-text {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .look-header + .look-message:not(.look-middle) {
+        margin-top: 8px;
+    }
+
+    .look-message.look-middle {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .look-message.look-middle:not(.look-beside) {
+        flex-direction: column;
+        gap: 6px;
+        --mdc-icon-size: 24px;
+    }
+
+    .look-plot > .look-message.look-middle {
+        position: absolute;
+        inset: 0;
+        padding: 0 12px;
+    }
+
+    /* Beside its icon the text has one line, and the button after it stays whole. */
+    .look-message.look-beside .look-message-text {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .look-message.look-beside .look-message-words {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* A 24 px target that leaves the line 18 px high. */
+    .look-ids-button {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        margin: -3px 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        vertical-align: middle;
+        line-height: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-ids-button ha-icon {
+        display: flex;
+    }
+
+    .look-ids-button.look-pinned {
+        background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+    }
+
+    .look-ids-button:focus-visible {
+        outline: 2px solid var(--primary-color);
+    }
+
+    @media (hover: hover) {
+        .look-ids-button:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+        }
+    }
+
+    /* The tooltip's box, in the top layer, where no card clips it. */
+    .look-ids {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        text-align: start;
+        overflow-wrap: anywhere;
+        user-select: text;
+    }
+`)();
+var shownIds;
+function hideIds() {
+  shownIds?.togglePopover(false);
+}
+function showIds(button) {
+  const popup = button.nextElementSibling;
+  popup.togglePopover(true);
+  const at = button.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = popup;
+  const left = Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - IDS_EDGE_PX);
+  const above = at.top - IDS_GAP_PX - height;
+  popup.style.left = `${Math.max(left, IDS_EDGE_PX)}px`;
+  popup.style.top = `${above >= IDS_EDGE_PX ? above : at.bottom + IDS_GAP_PX}px`;
+  shownIds = popup;
+  window.addEventListener("scroll", hideIds, true);
+}
+function enterIds(event) {
+  const button = event.currentTarget;
+  button.popoverTargetElement = button.nextElementSibling;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) showIds(button);
+}
+function leaveIds(event) {
+  const button = event.currentTarget;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) {
+    button.nextElementSibling.togglePopover(false);
+  }
+}
+function pinIds(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.classList.toggle("look-pinned")) showIds(button);
+  else button.nextElementSibling.togglePopover(false);
+}
+function closingIds(event) {
+  if (event.newState !== "closed") return;
+  const popup = event.currentTarget;
+  popup.previousElementSibling?.classList.remove("look-pinned");
+  if (shownIds === popup) {
+    shownIds = void 0;
+    window.removeEventListener("scroll", hideIds, true);
+  }
+}
+function idsInfo(ids) {
+  return b2`<button
+            class="look-ids-button"
+            type="button"
+            aria-label=${ids.join(", ")}
+            @pointerenter=${enterIds}
+            @pointerleave=${leaveIds}
+            @click=${pinIds}
+        >
+            <ha-icon icon="mdi:information-outline"></ha-icon>
+        </button>
+        <div class="look-ids" popover="auto" @beforetoggle=${closingIds} @click=${(event) => event.stopPropagation()}>
+            ${ids.map((id) => b2`<div>${id}</div>`)}
+        </div>`;
+}
+function message(classes, icon, text, ids) {
+  return b2`<div class="look-message ${classes}">
+        <ha-icon icon=${icon}></ha-icon>
+        <div class="look-message-text">
+            <span class="look-message-words" title=${classes.includes("look-beside") ? text : A}>${text}</span>
+            ${ids.length ? idsInfo(ids) : A}
+        </div>
+    </div>`;
+}
+function problem(kind, text, { ids = [], beside = false } = {}) {
+  return message(beside ? "look-middle look-beside" : "look-middle", PROBLEM_ICONS[kind], text, ids);
+}
 
 // src/summary.ts
 function summaryOf(network) {
@@ -2120,6 +2368,13 @@ registry.customCards.push({
   documentationURL: "https://github.com/jesmak/network-devices-card",
   preview: true
 });
+var STATE_ICONS = {
+  up: "mdi:check-network-outline",
+  down: "mdi:lan-disconnect",
+  unknown: "mdi:help-network-outline"
+};
+var STATELESS_ICON = "mdi:lan";
+var MISSING_ICON = "mdi:help-circle-outline";
 var MIN_ROWS = 3;
 var NARROW_PX = 400;
 var ROW_WITH_GAP_PX = 64;
@@ -2155,7 +2410,7 @@ function wellFormed(config) {
     return Boolean(entry) && typeof entry === "object" && typeof entry.entity === "string" && text(entry.icon) && text(entry.label) && text(entry.name) && (via ? text(entry.via) : entry.via === void 0);
   };
   const list = (value, each) => value === void 0 || Array.isArray(value) && value.every(each);
-  return Boolean(config) && text(config.title) && (config.hide_scrollbar == null || typeof config.hide_scrollbar === "boolean") && list(
+  return Boolean(config) && text(config.title) && text(config.icon) && (config.icon_color == null || typeof config.icon_color === "boolean") && (config.hide_scrollbar == null || typeof config.hide_scrollbar === "boolean") && list(
     config.gateways,
     (gateway) => Boolean(gateway) && typeof gateway === "object" && typeof gateway.id === "string" && ["name", "entity", "icon", "label", "via"].every((key) => text(gateway[key])) && list(gateway.nodes, (node) => device(node, false))
   ) && list(
@@ -2172,7 +2427,7 @@ var NetworkDevicesCard = class extends i4 {
     this.lines = 0;
     this.lineFit = { rest: "words", label: true };
     this.tileLines = 0;
-    this.network = { gateways: [], groups: [], devices: [], cutOff: [] };
+    this.network = { gateways: [], groups: [], devices: [], cutOff: [], missing: [] };
     this.watched = [];
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
     this.hidePopup = () => this.renderRoot.querySelector(".popup")?.hidePopover();
@@ -2190,7 +2445,7 @@ var NetworkDevicesCard = class extends i4 {
     new ScrollFade(
       this,
       () => this.held() ? this.renderRoot.querySelectorAll(".list") : [],
-      () => this.config?.hide_scrollbar === true ? "fade" : "both"
+      () => this.config?.hide_scrollbar === true
     );
   }
   static getConfigElement() {
@@ -2207,6 +2462,9 @@ var NetworkDevicesCard = class extends i4 {
     const removed = removedOptions(config);
     if (removed.length) throw new Error(this.format(translate(language, "common.removed_options"), { options: removed.join(", ") }));
     if (config.layout != null && !LAYOUTS.includes(config.layout)) throw new Error(translate(language, "common.invalid_layout"));
+    if (config.icon_mode != null && !ICON_MODES.includes(config.icon_mode)) {
+      throw new Error(translate(language, "common.invalid_icon_mode"));
+    }
     if (!validRows(config, MIN_ROWS)) throw new Error(this.format(translate(language, "common.invalid_rows"), { min: MIN_ROWS }));
     if (!validHeight(config, MIN_ROWS)) {
       throw new Error(this.format(translate(language, "common.invalid_height"), { min: rowsHeight(MIN_ROWS) }));
@@ -2343,11 +2601,10 @@ var NetworkDevicesCard = class extends i4 {
     const style = getComputedStyle(card);
     const top = card.getBoundingClientRect().top;
     const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
-    const end = list ? list.firstElementChild ?? list : card.querySelector(":scope > .message");
-    const bottom = end ? end.getBoundingClientRect().bottom : top;
-    const content = (bottom - top) / scale + foot - (list ? this.share * this.lines : 0);
+    const bottom = (list?.firstElementChild ?? card).getBoundingClientRect().bottom;
+    const content = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
     const lines = this.tileLines;
-    let filled = held ? 0 : wholeRows(content - SLACK_PX2);
+    let filled = held ? 0 : Math.max(wholeRows(content - SLACK_PX2), list ? 0 : rowsHeight(MIN_ROWS));
     const fewer = filled - ROW_WITH_GAP_PX;
     if (fewer >= MIN_ROWS * ROW_WITH_GAP_PX - 8 && lineShare(fewer - content, lines) < 0) filled = fewer;
     let spare = held ? card.offsetHeight - content : filled - content;
@@ -2357,25 +2614,63 @@ var NetworkDevicesCard = class extends i4 {
     if (Math.abs(share - this.share) > SLACK_PX2) this.share = share;
     if (lines !== this.lines) this.lines = lines;
   }
+  /** The card's height without the rows it fills, as a problem's text takes all of those. */
+  bareHeight(card) {
+    const filled = card.style.minHeight;
+    card.style.minHeight = "";
+    const height = card.getBoundingClientRect().height;
+    card.style.minHeight = filled;
+    return height;
+  }
   render() {
     if (!this.config || !this.hass) return A;
+    const trouble = this.wholeTrouble();
+    if (trouble && this.isLine()) return b2`<ha-card class="look-line">${trouble}</ha-card>`;
     const summary = summaryOf(this.network);
     if (this.isLine()) return this.renderLine(summary);
-    const { gateways, groups, devices } = this.network;
+    const { gateways, groups } = this.network;
     const classes = [this.held() ? "held" : "follows", this.narrow ? "narrow" : ""].filter(Boolean).join(" ");
     const share = this.share ? `--ndc-line-share: ${this.share}px` : "";
     const filled = this.filled && !this.held() ? `min-height: ${this.filled}px` : "";
     const style = [heightStyle(this.config, this.layout), filled, share].filter(Boolean).join("; ");
     return b2`<ha-card class=${classes} style=${style}>
-            ${this.header(summary)}
-            ${devices.length ? b2`<div class="list look-scroll">
-                          <div class="groups">
-                              ${this.gatewayPanel(gateways.filter((gateway) => gateway.nodes.length))}
-                              ${groups.map((group, index) => this.groupPanel(group, index))}
-                          </div>
-                      </div>` : b2`<div class="message">${this.text("common.no_devices")}</div>`}
+            ${trouble ? b2`${this.troubleHeader()} ${trouble}` : b2`${this.header(summary)} ${this.missingLine()}
+                          <div class="list look-scroll">
+                              <div class="groups">
+                                  ${this.gatewayPanel(gateways.filter((gateway) => gateway.nodes.length))}
+                                  ${groups.map((group, index) => this.groupPanel(group, index))}
+                              </div>
+                          </div>`}
             ${this.popup()}
         </ha-card>`;
+  }
+  /** Why the card has nothing at all to show, or nothing when at least one of its devices is there. */
+  wholeTrouble() {
+    const { devices, missing } = this.network;
+    if (devices.length) return void 0;
+    const beside = this.isLine();
+    return missing.length ? problem("missing", this.count("common.missing", missing.length), { ids: missing, beside }) : problem("setup", this.text("common.no_devices"), { beside });
+  }
+  /** The entities that aren't there, on a line over the devices that are. */
+  missingLine() {
+    const { missing } = this.network;
+    if (!missing.length) return A;
+    return b2`<div class="look-message">
+            <ha-icon icon=${MISSING_ICON}></ha-icon>
+            <div class="look-message-text">
+                <span class="look-message-words">${this.count("common.missing", missing.length)}</span> ${idsInfo(missing)}
+            </div>
+        </div>`;
+  }
+  /** With a problem the header is the icon and the title alone, or left out when the card has neither. */
+  troubleHeader() {
+    const title = this.cardTitle();
+    const disc = this.disc();
+    if (!title && disc === A) return A;
+    return b2`<div class="look-header">
+            ${disc}
+            <div class="look-title" title=${title || A}>${title}</div>
+        </div>`;
   }
   /** The title or none, a space being none in the editor. */
   cardTitle() {
@@ -2386,19 +2681,22 @@ var NetworkDevicesCard = class extends i4 {
   header(summary) {
     const level = levelOf(summary);
     const title = this.cardTitle();
-    const devices = this.network.devices.length;
-    const words = devices ? this.words(summary) : A;
-    const plain = devices ? this.wordsText(summary) : "";
+    const words = this.words(summary);
+    const plain = this.wordsText(summary);
     return b2`<div class="look-header">
                 ${this.disc(level)}
                 ${title ? b2`<div class="look-title" title=${title}>${title}</div>` : b2`<div class="look-title untitled" title=${plain}>${words}</div>`}
-                ${devices ? this.pill(summary) : A}
+                ${this.pill(summary)}
             </div>
-            ${title && devices ? b2`<div class="look-sub" title=${plain}>${words}</div>` : A}`;
+            ${title ? b2`<div class="look-sub" title=${plain}>${words}</div>` : A}`;
   }
+  /** The icon of the network's state, or the user's own, in the state's colour unless the user has turned it off. */
   disc(level) {
-    const icon = level === "down" ? "mdi:lan-disconnect" : level === "unknown" ? "mdi:help-network-outline" : "mdi:check-network-outline";
-    return b2`<span class="look-disc ${level}">${this.icon(icon)}</span>`;
+    const { icon, icon_color: color } = this.config;
+    const custom = iconModeOf(this.config) === "custom";
+    if (custom && !icon) return A;
+    const picture = custom ? icon : level ? STATE_ICONS[level] : STATELESS_ICON;
+    return b2`<span class="look-disc ${color === false ? "" : level ?? ""}">${this.icon(picture)}</span>`;
   }
   /** The count at the header's right: all of them, the ones that don't answer, or the gateway cut off. */
   pill(summary) {
@@ -2481,11 +2779,16 @@ var NetworkDevicesCard = class extends i4 {
         main = this.format(this.text("card.summary_unknown"), { unknown: summary.unknown, count: summary.count });
         break;
       default:
-        main = this.network.devices.length ? this.count("card.summary_up", summary.count) : this.text("common.no_devices");
+        main = this.count("card.summary_up", summary.count);
     }
-    const classes = ["as-line", "look-line", `look-fit-${this.lineFit.rest}`];
+    const { missing } = this.network;
+    if (missing.length) {
+      parts.push({ icon: MISSING_ICON, title: `${this.count("common.missing", missing.length)}
+${missing.join(", ")}` });
+    }
+    const classes = ["look-line", `look-fit-${this.lineFit.rest}`];
     return b2`<ha-card class=${classes.join(" ")}>
-            ${this.network.devices.length ? this.disc(level) : A}
+            ${this.disc(level)}
             <span class="look-line-main ${level}" title=${main}>${main}</span>
             ${lineRest(parts, this.lineFit)}
         </ha-card>`;
@@ -2642,6 +2945,7 @@ var NetworkDevicesCard = class extends i4 {
       lookHeader,
       lookScroll,
       lookLine,
+      lookMessage,
       fadeStyles,
       i`
                 :host {
@@ -2738,9 +3042,9 @@ var NetworkDevicesCard = class extends i4 {
                     background: color-mix(in srgb, var(--ndc-down) 15%, transparent);
                 }
 
-                .message {
-                    font-size: 13px;
-                    color: var(--secondary-text-color);
+                /* The card's own gap is over it, also after a header without a line under it. */
+                .look-header + .look-message:not(.look-middle) {
+                    margin-top: 0;
                 }
 
                 .panel {

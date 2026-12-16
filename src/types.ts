@@ -38,10 +38,24 @@ export interface GroupConfig {
 export const LAYOUTS = ["full", "line"] as const;
 type Layout = (typeof LAYOUTS)[number];
 
+/** `auto` is the icon of the network's state, `custom` is `icon`, and no icon without one. */
+export const ICON_MODES = ["auto", "custom"] as const;
+type IconMode = (typeof ICON_MODES)[number];
+
+/** An icon without a mode is the user's own. */
+export function iconModeOf(config: Pick<NetworkDevicesCardConfig, "icon_mode" | "icon">): IconMode {
+    return config.icon_mode ?? (config.icon ? "custom" : "auto");
+}
+
 export interface NetworkDevicesCardConfig extends Omit<SizeConfig, "list_rows"> {
     type: string;
     layout?: Layout;
     title?: string;
+    icon_mode?: IconMode | null;
+    /** The user's own icon, with `icon_mode: custom`. */
+    icon?: string;
+    /** Whether the icon takes the colour of the network's state. Left out, it does. */
+    icon_color?: boolean;
     /** A held card's list shows only its fading edges, without a scrollbar. */
     hide_scrollbar?: boolean;
     gateways?: GatewayConfig[];

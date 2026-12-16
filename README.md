@@ -47,15 +47,18 @@ Every option can be set in the card's visual editor, except `rows`, `height` and
 YAML. In a sections view the layout tab sets the card's rows. `rows` and `height` are for where there is no layout tab,
 such as a masonry view or a stack.
 
-| Name             | Type    | Description                                                                                                | Default                              |
-| ---------------- | ------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `layout`         | string  | `full` shows every device, `line` is a single row that says whether they answer                            | `full`                               |
-| `title`          | string  | The card's title. A title of a space leaves the header's words in its place                                | Network, in the dashboard's language |
-| `gateways`       | list    | The gateways, each with the options below, in the order they are shown                                     |                                      |
-| `groups`         | list    | The groups of devices, each with the options below, in the order they are shown                            |                                      |
-| `rows`           | number  | Holds the card at this many rows, at least 3, where there is no layout tab. Rows set in the layout tab win |                                      |
-| `height`         | number  | Holds the card at this many pixels, for a dashboard fitted by the pixel. `rows` wins over it               |                                      |
-| `hide_scrollbar` | boolean | A held card whose groups scroll shows only its fading edges, without a scrollbar                           | `false`                              |
+| Name             | Type    | Description                                                                                                | Default                                   |
+| ---------------- | ------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `layout`         | string  | `full` shows every device, `line` is a single row that says whether they answer                            | `full`                                    |
+| `title`          | string  | The card's title. A title of a space leaves the header's words in its place                                | Network, in the dashboard's language      |
+| `icon_mode`      | string  | `auto` is the icon of the network's state. `custom` is `icon`, and no icon without one                     | `custom` with an `icon`, otherwise `auto` |
+| `icon`           | string  | An icon of your own, such as `mdi:router-network`, with `icon_mode: custom`                                |                                           |
+| `icon_color`     | boolean | Whether the icon takes the colour of the network's state                                                   | `true`                                    |
+| `gateways`       | list    | The gateways, each with the options below, in the order they are shown                                     |                                           |
+| `groups`         | list    | The groups of devices, each with the options below, in the order they are shown                            |                                           |
+| `rows`           | number  | Holds the card at this many rows, at least 3, where there is no layout tab. Rows set in the layout tab win |                                           |
+| `height`         | number  | Holds the card at this many pixels, for a dashboard fitted by the pixel. `rows` wins over it               |                                           |
+| `hide_scrollbar` | boolean | A held card whose groups scroll shows only its fading edges, without a scrollbar                           | `false`                                   |
 
 ### A gateway's options
 
@@ -96,12 +99,19 @@ A device is down when its entity is `unavailable`, when a binary sensor is `off`
 `not_home`. Any other state counts as answering, so a light that is off still answers. A state Home Assistant doesn't
 know yet, `unknown`, is grey.
 
+An entity Home Assistant doesn't have, such as one that has been renamed, has no tile and isn't counted, and it never
+cuts off what is behind it. The card counts such entities on a line over the devices, with their IDs behind the line's
+info button.
+
 The gateways come first, in a panel of their own, a mesh framed with its name and an arrow where a gateway sits right
 behind the one before it. Then each group, in a panel under its name, with how many of its devices don't answer. A
 group without a name shows its tiles without a panel. A gateway that doesn't answer turns everything behind it grey,
 the gateways behind it included, and the header says it has no connection. A mesh is down only when none of its nodes
 answers. While one of them does, the devices behind it are judged on their own, as the card can't know which node each
 one uses.
+
+The icon before the title is green while every device answers, red when one doesn't and grey when a state isn't known,
+with a picture for each. `icon_mode: custom` puts an icon of your own in its place, or none without an `icon`.
 
 The pill at the title's right counts the devices, the ones that don't answer, or names the gateway that was lost. The
 line under the title says it in words. It says that every device answers, names the device that doesn't and how long it
@@ -114,7 +124,8 @@ behind and a button that opens its more-info.
 ### The line
 
 With `layout: line` the card is a single row. It says the most pressing thing in words, such as the device that doesn't
-answer or the gateway that was lost, with how long or how many at its right while they fit. It opens nothing.
+answer or the gateway that was lost, with how long or how many at its right while they fit. Entities Home Assistant doesn't
+have are an icon there, with their IDs in its tooltip. It opens nothing.
 
 ## Sizes
 
@@ -125,8 +136,8 @@ the line under the title are cut short with an ellipsis, with the whole text as 
 On automatic rows in a sections view the card follows its content and takes whole rows, so the cards under it stay on
 the rows. The room left over is shared between the lines of tiles. Held to rows, in the layout tab or with `rows`, or to
 a `height` in pixels, the header stays in view and the groups scroll under it. When only a few pixels are missing, the
-lines of tiles sit a little closer instead, and the card neither scrolls nor takes a row more. The card never gets lower
-than three rows. The line is always one row.
+lines of tiles sit a little closer instead, and the card neither scrolls nor takes a row more. The card can't be held to
+fewer than three rows. The line is always one row.
 
 ## Examples
 
