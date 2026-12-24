@@ -1,4 +1,4 @@
-/*! network-devices-card 1.0.0 | MIT License */
+/*! network-devices-card 1.0.1 | MIT License */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -642,7 +642,7 @@ var i6 = e5(class extends i5 {
 });
 
 // src/const.ts
-var CARD_VERSION = "1.0.0";
+var CARD_VERSION = "1.0.1";
 
 // src/editor-parts.ts
 function helperOf(text, name, title = "") {
@@ -2379,6 +2379,7 @@ var MIN_ROWS = 3;
 var NARROW_PX = 400;
 var ROW_WITH_GAP_PX = 64;
 var SLACK_PX2 = 0.01;
+var DRAWN_PX = 1 / 8;
 var SQUEEZE_PX = 1.5;
 var px = (value) => parseFloat(value) || 0;
 function hasPopovers() {
@@ -2389,6 +2390,9 @@ function lineShare(spare, lines) {
   if (spare > 0) return Math.floor(spare / lines * 32) / 32;
   const share = Math.ceil(-spare / lines * 32) / 32;
   return share <= 2 * SQUEEZE_PX ? -share : 0;
+}
+function steadyHeight(content, last, lines) {
+  return content < last && last - content <= lines * DRAWN_PX ? last : content;
 }
 function drawnScale(element) {
   const layout = parseFloat(getComputedStyle(element).width) || element.offsetWidth;
@@ -2427,6 +2431,8 @@ var NetworkDevicesCard = class extends i4 {
     this.lines = 0;
     this.lineFit = { rest: "words", label: true };
     this.tileLines = 0;
+    /** The content's height the rows were last filled by. */
+    this.content = 0;
     this.network = { gateways: [], groups: [], devices: [], cutOff: [], missing: [] };
     this.watched = [];
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
@@ -2602,8 +2608,10 @@ var NetworkDevicesCard = class extends i4 {
     const top = card.getBoundingClientRect().top;
     const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
     const bottom = (list?.firstElementChild ?? card).getBoundingClientRect().bottom;
-    const content = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
+    const measured = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
     const lines = this.tileLines;
+    const content = steadyHeight(measured, this.content, lines);
+    this.content = content;
     let filled = held ? 0 : Math.max(wholeRows(content - SLACK_PX2), list ? 0 : rowsHeight(MIN_ROWS));
     const fewer = filled - ROW_WITH_GAP_PX;
     if (fewer >= MIN_ROWS * ROW_WITH_GAP_PX - 8 && lineShare(fewer - content, lines) < 0) filled = fewer;
@@ -3352,5 +3360,6 @@ export {
   NetworkDevicesCard,
   drawnScale,
   lineShare,
+  steadyHeight,
   wrappedLines
 };

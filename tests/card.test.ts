@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { NetworkDevicesCard, drawnScale, lineShare, wrappedLines } from "../src/network-devices-card";
+import { NetworkDevicesCard, drawnScale, lineShare, steadyHeight, wrappedLines } from "../src/network-devices-card";
 import { LAYOUTS } from "../src/types";
 import type { NetworkDevicesCardConfig } from "../src/types";
 
@@ -192,5 +192,46 @@ describe("lineShare", () => {
         expect(lineShare(-21.5, 7)).toBe(0);
         expect(lineShare(-2, 0)).toBe(0);
         expect(lineShare(0, 7)).toBe(0);
+    });
+});
+
+describe("steadyHeight", () => {
+    it("follows every growth, and a shrinking only when it is more than the lines are drawn off by", () => {
+        expect(steadyHeight(200.02, 200, 8)).toBe(200.02);
+        expect(steadyHeight(199.5, 200, 8)).toBe(200);
+        expect(steadyHeight(198.9, 200, 8)).toBe(198.9);
+    });
+});
+
+describe("filling the rows", () => {
+    /** The height five lines are drawn at on a page at 75 %, which cuts each half of a line's share to 1/64 px of the screen. */
+    const linesHeight = (share: number, line: number) => 5 * (line + (2 * Math.floor((share / 2) * 0.75 * 64)) / 64 / 0.75);
+
+    it.each([
+        ["growing its lines", 46.115],
+        ["squeezing them", 40.6875],
+        ["a hair over what they can give up", 42.615625],
+    ])("settles on a zoomed page when %s", async (_, line) => {
+        let measures = 0;
+        const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(480);
+        const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+            if (!this.classList.contains("groups")) return { top: 0, width: 480 } as DOMRect;
+            measures++;
+            const style = this.closest("ha-card")!.getAttribute("style") ?? "";
+            const share = parseFloat(/--ndc-line-share: ([-\d.]+)px/.exec(style)?.[1] ?? "0");
+            return { bottom: 34 + linesHeight(share, line) } as DOMRect;
+        });
+        try {
+            const devices = [1, 2, 3, 4, 5].map((device) => ({ entity: `binary_sensor.device_${device}` }));
+            const states = Object.fromEntries(devices.map(({ entity }) => [entity, "on"]));
+            const card = (await drawn(states, { groups: [{ devices }] })).host as NetworkDevicesCard;
+            card.layout = "grid";
+            for (let frame = 0; frame < 30; frame++) await new Promise(requestAnimationFrame);
+            expect(measures).toBeGreaterThan(1);
+            expect(measures).toBeLessThan(10);
+        } finally {
+            width.mockRestore();
+            box.mockRestore();
+        }
     });
 });

@@ -70,6 +70,9 @@ const ROW_WITH_GAP_PX = 64;
 /** Room for a measure read in fractions of a pixel, smaller than the 1/64 px a browser lays out in. */
 const SLACK_PX = 0.01;
 
+/** The most a line of tiles is drawn off the height it is counted as, on a page zoomed out as far as it goes. */
+const DRAWN_PX = 1 / 8;
+
 /** The most a line of tiles gives up above and below it, which leaves half of the gap between two lines. */
 const SQUEEZE_PX = 1.5;
 
@@ -82,14 +85,23 @@ function hasPopovers(): boolean {
 
 /**
  * What each line of tiles grows by to fill the room to spare. When the room is a few pixels short, what each gives up, as a
- * negative number, or 0 when the lines can't give enough. It is in steps whose half the browser can lay out, as what is
- * drawn would otherwise differ from what is counted, and the card would keep correcting itself.
+ * negative number, or 0 when the lines can't give enough. It is in steps whose half the browser can lay out, so that at full
+ * size what is drawn is what is counted. On a zoomed page it isn't, which `steadyHeight()` is for.
  */
 export function lineShare(spare: number, lines: number): number {
     if (!lines || Math.abs(spare) <= SLACK_PX) return 0;
     if (spare > 0) return Math.floor((spare / lines) * 32) / 32;
     const share = Math.ceil((-spare / lines) * 32) / 32;
     return share <= 2 * SQUEEZE_PX ? -share : 0;
+}
+
+/**
+ * The content's height to fill the rows by, from the one just measured and the last one used. A zoomed page draws each line
+ * a hair off its counted height, and another hair off after its share has changed, so a card that followed every measure
+ * would correct itself forever. A content lower than the last by no more than those hairs is taken as unchanged.
+ */
+export function steadyHeight(content: number, last: number, lines: number): number {
+    return content < last && last - content <= lines * DRAWN_PX ? last : content;
 }
 
 /**
@@ -179,6 +191,8 @@ export class NetworkDevicesCard extends LitElement {
     /** The device whose popup the click under way has just closed, so the same click doesn't open it again. */
     private dismissed?: string;
     private tileLines = 0;
+    /** The content's height the rows were last filled by. */
+    private content = 0;
     private network: Network = { gateways: [], groups: [], devices: [], cutOff: [], missing: [] };
     private watched: string[] = [];
     private timer?: number;
@@ -378,8 +392,10 @@ export class NetworkDevicesCard extends LitElement {
         // The list grows to whatever height a held card gives it, so its content is what counts, less what the last render
         // gave the lines.
         const bottom = (list?.firstElementChild ?? card).getBoundingClientRect().bottom;
-        const content = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
+        const measured = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
         const lines = this.tileLines;
+        const content = steadyHeight(measured, this.content, lines);
+        this.content = content;
         // A problem's few words would otherwise take two rows or three by the card's width.
         let filled = held ? 0 : Math.max(wholeRows(content - SLACK_PX), list ? 0 : rowsHeight(MIN_ROWS));
         // A few pixels over a whole row, the lines give them up rather than the card takes a row more.

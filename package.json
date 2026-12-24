@@ -1,6 +1,6 @@
 {
     "name": "network-devices-card",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Home Assistant dashboard card showing which devices of a network answer, in groups, behind gateways and wifi meshes",
     "keywords": [
         "home-assistant",
