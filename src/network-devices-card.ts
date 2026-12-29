@@ -20,7 +20,7 @@ import { faultOf, networkOf, watchedOf } from "./network";
 import type { DeviceView, GatewayView, GroupView, Network } from "./network";
 import { levelOf, shortName, summaryOf } from "./summary";
 import type { Level, Summary } from "./summary";
-import { ICON_MODES, LAYOUTS, iconModeOf } from "./types";
+import { ICON_MODES, LAYOUTS, asMeant, iconModeOf } from "./types";
 import type { NetworkDevicesCardConfig } from "./types";
 
 console.info(
@@ -184,8 +184,6 @@ export class NetworkDevicesCard extends LitElement {
     @state() private filled = 0;
     /** The pixels each line of tiles grows by to fill the card's rows. */
     @state() private share = 0;
-    /** The lines of tiles the share was given to, as the last render drew them. */
-    @state() private lines = 0;
     /** How the line fits its width, as `measureLine()` measured it. */
     @state() private lineFit: LineFit = { rest: "words", label: true };
     /** The device whose popup the click under way has just closed, so the same click doesn't open it again. */
@@ -224,8 +222,9 @@ export class NetworkDevicesCard extends LitElement {
 
     public setConfig(config: NetworkDevicesCardConfig): void {
         const language = browserLanguage();
+        const removed = config ? removedOptions(config) : [];
+        config = asMeant(config);
         if (!wellFormed(config)) throw new Error(translate(language, "common.invalid_configuration"));
-        const removed = removedOptions(config);
         if (removed.length) throw new Error(this.format(translate(language, "common.removed_options"), { options: removed.join(", ") }));
         if (config.layout != null && !LAYOUTS.includes(config.layout)) throw new Error(translate(language, "common.invalid_layout"));
         if (config.icon_mode != null && !ICON_MODES.includes(config.icon_mode)) {
@@ -390,10 +389,12 @@ export class NetworkDevicesCard extends LitElement {
         const top = card.getBoundingClientRect().top;
         const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
         // The list grows to whatever height a held card gives it, so its content is what counts, less what the last render
-        // gave the lines.
-        const bottom = (list?.firstElementChild ?? card).getBoundingClientRect().bottom;
-        const measured = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
+        // gave the lines. Its height, not its bottom, as it may be scrolled.
         const lines = this.tileLines;
+        const above = list ? list.getBoundingClientRect().top - top : 0;
+        const measured = list
+            ? (above + list.firstElementChild!.getBoundingClientRect().height) / scale + foot - this.share * lines
+            : this.bareHeight(card) / scale;
         const content = steadyHeight(measured, this.content, lines);
         this.content = content;
         // A problem's few words would otherwise take two rows or three by the card's width.
@@ -406,7 +407,6 @@ export class NetworkDevicesCard extends LitElement {
         if (filled !== this.filled) this.filled = filled;
         const share = lineShare(spare, lines);
         if (Math.abs(share - this.share) > SLACK_PX) this.share = share;
-        if (lines !== this.lines) this.lines = lines;
     }
 
     /** The card's height without the rows it fills, as a problem's text takes all of those. */

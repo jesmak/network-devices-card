@@ -1230,6 +1230,32 @@ var ICON_MODES = ["auto", "custom"];
 function iconModeOf(config) {
   return config.icon_mode ?? (config.icon ? "custom" : "auto");
 }
+var TEXTS = ["title", "id", "name", "label", "via"];
+function given(item) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+  const kept = Object.entries(item).filter(([, value]) => value !== null);
+  return Object.fromEntries(
+    kept.map(([key, value]) => [key, TEXTS.includes(key) && typeof value === "number" ? String(value) : value])
+  );
+}
+function asMeant(config) {
+  const each = (items, read2) => Array.isArray(items) ? items.map(read2) : items;
+  const gateway = (item) => {
+    const read2 = given(item);
+    return read2?.nodes ? { ...read2, nodes: each(read2.nodes, given) } : read2;
+  };
+  const group = (item) => {
+    const read2 = given(item);
+    return read2?.devices ? { ...read2, devices: each(read2.devices, given) } : read2;
+  };
+  const top = given(config);
+  if (!top) return top;
+  return {
+    ...top,
+    ...top.gateways ? { gateways: each(top.gateways, gateway) } : {},
+    ...top.groups ? { groups: each(top.groups, group) } : {}
+  };
+}
 
 // src/editor.ts
 function viaSelector(gateways, except) {
@@ -1296,9 +1322,12 @@ function tidyGroup(group) {
   const kept = (devices ?? []).map(tidy).filter((device) => Object.keys(device).length > 0);
   return { ...rest, ...kept.length ? { devices: kept } : {} };
 }
+function idTaken(gateways, index, id) {
+  return gateways.some((gateway, i7) => i7 !== index && gateway.id === id);
+}
 function renameGateway(config, index, from, to) {
   const gateways = config.gateways ?? [];
-  if (!from || !to || from === to || gateways.some((gateway, i7) => i7 !== index && gateway.id === from)) return config;
+  if (!from || !to || from === to || idTaken(gateways, index, from) || idTaken(gateways, index, to)) return config;
   const follow = (item) => item.via === from ? { ...item, via: to } : item;
   return {
     ...config,
@@ -1363,12 +1392,15 @@ var NetworkDevicesCardEditor = class extends i4 {
     super(...arguments);
     this.config = { type: "custom:network-devices-card" };
     this.targets = {};
-    /** Each gateway's last id that wasn't empty, so what is behind it follows it through an id typed over from scratch. */
+    /**
+     * Each gateway's last id that wasn't empty or another gateway's, so what is behind it follows it through an id typed
+     * over from scratch, and through another's id on the way to a longer one.
+     */
     this.gatewayIds = /* @__PURE__ */ new Map();
     this.typing = new Typing(this, () => this.send());
   }
   setConfig(config) {
-    this.config = { ...config };
+    this.config = asMeant(config);
   }
   render() {
     if (!this.hass) return A;
@@ -1575,7 +1607,7 @@ var NetworkDevicesCardEditor = class extends i4 {
   setGateway(index, value) {
     const gateways = [...this.config.gateways ?? []];
     const before = gateways[index]?.id;
-    if (before) this.gatewayIds.set(index, before);
+    if (before && !idTaken(gateways, index, before)) this.gatewayIds.set(index, before);
     const after = tidyGateway(value);
     gateways[index] = after;
     this.commit(
@@ -2428,7 +2460,6 @@ var NetworkDevicesCard = class extends i4 {
     this.narrow = false;
     this.filled = 0;
     this.share = 0;
-    this.lines = 0;
     this.lineFit = { rest: "words", label: true };
     this.tileLines = 0;
     /** The content's height the rows were last filled by. */
@@ -2464,8 +2495,9 @@ var NetworkDevicesCard = class extends i4 {
   }
   setConfig(config) {
     const language = browserLanguage();
+    const removed = config ? removedOptions(config) : [];
+    config = asMeant(config);
     if (!wellFormed(config)) throw new Error(translate(language, "common.invalid_configuration"));
-    const removed = removedOptions(config);
     if (removed.length) throw new Error(this.format(translate(language, "common.removed_options"), { options: removed.join(", ") }));
     if (config.layout != null && !LAYOUTS.includes(config.layout)) throw new Error(translate(language, "common.invalid_layout"));
     if (config.icon_mode != null && !ICON_MODES.includes(config.icon_mode)) {
@@ -2607,9 +2639,9 @@ var NetworkDevicesCard = class extends i4 {
     const style = getComputedStyle(card);
     const top = card.getBoundingClientRect().top;
     const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
-    const bottom = (list?.firstElementChild ?? card).getBoundingClientRect().bottom;
-    const measured = list ? (bottom - top) / scale + foot - this.share * this.lines : this.bareHeight(card) / scale;
     const lines = this.tileLines;
+    const above = list ? list.getBoundingClientRect().top - top : 0;
+    const measured = list ? (above + list.firstElementChild.getBoundingClientRect().height) / scale + foot - this.share * lines : this.bareHeight(card) / scale;
     const content = steadyHeight(measured, this.content, lines);
     this.content = content;
     let filled = held ? 0 : Math.max(wholeRows(content - SLACK_PX2), list ? 0 : rowsHeight(MIN_ROWS));
@@ -2620,7 +2652,6 @@ var NetworkDevicesCard = class extends i4 {
     if (filled !== this.filled) this.filled = filled;
     const share = lineShare(spare, lines);
     if (Math.abs(share - this.share) > SLACK_PX2) this.share = share;
-    if (lines !== this.lines) this.lines = lines;
   }
   /** The card's height without the rows it fills, as a problem's text takes all of those. */
   bareHeight(card) {
@@ -3347,9 +3378,6 @@ __decorateClass([
 __decorateClass([
   r5()
 ], NetworkDevicesCard.prototype, "share", 2);
-__decorateClass([
-  r5()
-], NetworkDevicesCard.prototype, "lines", 2);
 __decorateClass([
   r5()
 ], NetworkDevicesCard.prototype, "lineFit", 2);

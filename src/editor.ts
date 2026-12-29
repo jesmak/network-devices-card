@@ -11,7 +11,7 @@ import type { ItemRow } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { browserLanguage, translate } from "./localize/localize";
 import { entityName, nodesOf } from "./network";
-import { ICON_MODES, LAYOUTS, iconModeOf } from "./types";
+import { ICON_MODES, LAYOUTS, asMeant, iconModeOf } from "./types";
 import type { DeviceConfig, GatewayConfig, GroupConfig, NetworkDevicesCardConfig } from "./types";
 
 interface SchemaEntry {
@@ -106,9 +106,14 @@ export function tidyGroup(group: GroupConfig): GroupConfig {
     return { ...rest, ...(kept.length ? { devices: kept } : {}) };
 }
 
+/** Whether a gateway other than the one at `index` has the id. */
+function idTaken(gateways: GatewayConfig[], index: number, id: string): boolean {
+    return gateways.some((gateway, i) => i !== index && gateway.id === id);
+}
+
 /**
  * The configuration with every `via` naming a gateway renamed from `from` following it to `to`. Nothing moves while the
- * new id is empty, or while another gateway still has the old one.
+ * new id is empty, or while another gateway has either id.
  */
 export function renameGateway(
     config: NetworkDevicesCardConfig,
@@ -117,7 +122,7 @@ export function renameGateway(
     to: string,
 ): NetworkDevicesCardConfig {
     const gateways = config.gateways ?? [];
-    if (!from || !to || from === to || gateways.some((gateway, i) => i !== index && gateway.id === from)) return config;
+    if (!from || !to || from === to || idTaken(gateways, index, from) || idTaken(gateways, index, to)) return config;
     const follow = <T extends { via?: string }>(item: T): T => (item.via === from ? { ...item, via: to } : item);
     return {
         ...config,
@@ -201,12 +206,15 @@ export class NetworkDevicesCardEditor extends LitElement {
     @state() private openDevice?: number;
     /** The group picked for each of the open group's devices to move to, by the device's place in it. */
     @state() private targets: Record<number, number> = {};
-    /** Each gateway's last id that wasn't empty, so what is behind it follows it through an id typed over from scratch. */
+    /**
+     * Each gateway's last id that wasn't empty or another gateway's, so what is behind it follows it through an id typed
+     * over from scratch, and through another's id on the way to a longer one.
+     */
     private gatewayIds = new Map<number, string>();
     private typing = new Typing(this, () => this.send());
 
     public setConfig(config: NetworkDevicesCardConfig): void {
-        this.config = { ...config };
+        this.config = asMeant(config);
     }
 
     protected render(): TemplateResult | typeof nothing {
@@ -444,7 +452,7 @@ export class NetworkDevicesCardEditor extends LitElement {
     private setGateway(index: number, value: GatewayConfig): void {
         const gateways = [...(this.config.gateways ?? [])];
         const before = gateways[index]?.id;
-        if (before) this.gatewayIds.set(index, before);
+        if (before && !idTaken(gateways, index, before)) this.gatewayIds.set(index, before);
         const after = tidyGateway(value);
         gateways[index] = after;
         this.commit(

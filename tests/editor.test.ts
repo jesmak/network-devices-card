@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { dropVia, freeId, moveDevice, renameGateway, tidyGateway, tidyGroup, tidyTop, topSchema } from "../src/editor";
+import {
+    NetworkDevicesCardEditor,
+    dropVia,
+    freeId,
+    moveDevice,
+    renameGateway,
+    tidyGateway,
+    tidyGroup,
+    tidyTop,
+    topSchema,
+} from "../src/editor";
 import { typedOnly } from "../src/editor-parts";
-import type { NetworkDevicesCardConfig } from "../src/types";
+import type { GatewayConfig, NetworkDevicesCardConfig } from "../src/types";
 
 const config: NetworkDevicesCardConfig = {
     type: "custom:network-devices-card",
@@ -18,10 +28,31 @@ describe("renameGateway", () => {
         expect(renamed.groups![0]!.devices!.map((device) => device.via)).toEqual(["modem", undefined]);
     });
 
-    it("moves nothing while the new id is empty or another gateway still has the old one", () => {
+    it("moves nothing while the new id is empty or another gateway has either id", () => {
         expect(renameGateway(config, 0, "router", "")).toBe(config);
+        expect(renameGateway(config, 0, "router", "wifi")).toBe(config);
         const twice = { ...config, gateways: [{ id: "router" }, { id: "router" }] };
         expect(renameGateway(twice, 0, "router", "modem")).toBe(twice);
+    });
+});
+
+describe("typing a gateway's id", () => {
+    it("takes what is behind it along when the new id passes through another gateway's", () => {
+        const editor = new NetworkDevicesCardEditor();
+        editor.setConfig({
+            type: "custom:network-devices-card",
+            gateways: [{ id: "wifi" }, { id: "gateway2" }],
+            groups: [{ via: "gateway2" }],
+        });
+        const inner = editor as unknown as {
+            setGateway(index: number, value: GatewayConfig): void;
+            config: NetworkDevicesCardConfig;
+        };
+        const vias = ["", "wif", "wifi", "wifi2"].map((id) => {
+            inner.setGateway(1, { id });
+            return inner.config.groups![0]!.via;
+        });
+        expect(vias).toEqual(["gateway2", "wif", "wif", "wifi2"]);
     });
 });
 

@@ -10,18 +10,36 @@ describe("setConfig", () => {
     it("turns down a configuration the card would fail on while drawing", () => {
         const card = new NetworkDevicesCard();
         for (const config of [
+            null,
             { type, groups: {} },
             { type, groups: [null] },
             { type, groups: [{ devices: [{ icon: "mdi:cctv" }] }] },
             { type, gateways: [{ name: "No id" }] },
             { type, gateways: [{ id: "a", nodes: [{ entity: "x.y", via: "a" }] }] },
-            { type, title: 5 },
+            { type, title: ["Network"] },
             { type, hide_scrollbar: "yes" },
             { type, icon: 5 },
             { type, icon_color: "no" },
         ]) {
             expect(() => card.setConfig(config as never)).toThrow("Invalid configuration");
         }
+    });
+
+    it("takes a key left empty as left out, and texts YAML reads as numbers as texts", async () => {
+        const root = await drawn({ "binary_sensor.a": "on", "binary_sensor.b": "on" }, {
+            title: 2026,
+            icon: null,
+            gateways: [{ id: 1, name: null, entity: "binary_sensor.a", nodes: null }],
+            groups: [
+                { name: 2, via: 1, devices: [{ entity: "binary_sensor.b", label: 3, icon: null }] },
+                { name: "New", devices: null },
+            ],
+        } as never);
+        expect(root.querySelector(".look-title")!.textContent!.trim()).toBe("2026");
+        expect(root.querySelectorAll(".tile")).toHaveLength(2);
+        expect(root.querySelector(".groups")!.textContent).toMatch(/2[^]*3/);
+        const bare = await drawn({}, { title: null, gateways: null, groups: null } as never);
+        expect(bare.querySelector(".look-title")!.textContent!.trim()).toBe("Network");
     });
 
     it("names the options that are no longer in use", () => {
@@ -215,11 +233,12 @@ describe("filling the rows", () => {
         let measures = 0;
         const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(480);
         const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+            if (this.classList.contains("list")) return { top: 34, width: 480 } as DOMRect;
             if (!this.classList.contains("groups")) return { top: 0, width: 480 } as DOMRect;
             measures++;
             const style = this.closest("ha-card")!.getAttribute("style") ?? "";
             const share = parseFloat(/--ndc-line-share: ([-\d.]+)px/.exec(style)?.[1] ?? "0");
-            return { bottom: 34 + linesHeight(share, line) } as DOMRect;
+            return { height: linesHeight(share, line) } as DOMRect;
         });
         try {
             const devices = [1, 2, 3, 4, 5].map((device) => ({ entity: `binary_sensor.device_${device}` }));
@@ -233,5 +252,50 @@ describe("filling the rows", () => {
             width.mockRestore();
             box.mockRestore();
         }
+    });
+
+    /**
+     * The share a card settles on when it has had each of the `counts` of lines in turn, `line` px high and scrolled by
+     * `scroll`: on a sections view's automatic rows, or held to `held` px, 34 of them over the list and 16 under it.
+     */
+    const shareOf = async (counts: number[], { line = 40, held, scroll = 0 }: { line?: number; held?: number; scroll?: number }) => {
+        const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(480);
+        const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+            return this.localName === "ha-card" ? (held ?? 0) : 0;
+        });
+        const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+            if (this.classList.contains("list")) return { top: 34, width: 480 } as DOMRect;
+            if (!this.classList.contains("groups")) return { top: 0, width: 480 } as DOMRect;
+            const style = this.closest("ha-card")!.getAttribute("style") ?? "";
+            const share = parseFloat(/--ndc-line-share: ([-\d.]+)px/.exec(style)?.[1] ?? "0");
+            const height = this.querySelectorAll(".tile").length * (line + share);
+            return { top: 34 - scroll, bottom: 34 - scroll + height, height } as DOMRect;
+        });
+        const devices = Array.from({ length: Math.max(...counts) }, (_, index) => ({ entity: `binary_sensor.device_${index}` }));
+        const config = (count: number) => ({ height: held, groups: [{ devices: devices.slice(0, count) }] });
+        try {
+            const root = await drawn(Object.fromEntries(devices.map(({ entity }) => [entity, "on"])), config(counts[0]!));
+            const card = root.host as NetworkDevicesCard;
+            card.layout = "grid";
+            for (const count of counts) {
+                card.setConfig({ type, ...config(count) });
+                for (let frame = 0; frame < 15; frame++) await new Promise(requestAnimationFrame);
+            }
+            card.remove();
+            return (card as unknown as { share: number }).share;
+        } finally {
+            [width, tall, box].forEach((spy) => spy.mockRestore());
+        }
+    };
+
+    it("ends up the same after its lines change as when drawn afresh", async () => {
+        const afresh = await shareOf([9], { line: 48.25 });
+        expect(await shareOf([8], { line: 48.25 })).toBe(0.5);
+        expect(await shareOf([8, 9], { line: 48.25 })).toBe(afresh);
+    });
+
+    it("squeezes the lines of a held card only when that is enough, however far they are scrolled", async () => {
+        expect(await shareOf([5], { held: 240 })).toBe(-2);
+        for (const scroll of [0, 20, 35, 40]) expect(await shareOf([5], { held: 210, scroll }), String(scroll)).toBe(0);
     });
 });

@@ -5,10 +5,14 @@ Home Assistant dashboard card showing which devices of a network answer, in grou
 [![GitHub Release][releases-shield]][releases] [![GitHub Release Date][release-date-shield]][releases] [![Downloads][downloads-shield]][releases] [![Marketplace][marketplace-shield]][marketplace] [![License][license-shield]](LICENSE)
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/overview-light.png#gh-light-mode-only" width="400" alt="A summer cottage's network, a 4G router and a wifi mesh of two access points, three cameras, four sensors and six plugs as green tiles, one heater plug red and named in the line under the title as not answering for 26 minutes">
-<img src="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/overview-dark.png#gh-dark-mode-only" width="400" alt="A summer cottage's network, a 4G router and a wifi mesh of two access points, three cameras, four sensors and six plugs as green tiles, one heater plug red and named in the line under the title as not answering for 26 minutes">
-<img src="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/cut-off-light.png#gh-light-mode-only" width="400" alt="The same network with both access points down, the mesh framed in red, the header saying there is no connection to the cottage wifi and every device behind it grey, its state unknown">
-<img src="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/cut-off-dark.png#gh-dark-mode-only" width="400" alt="The same network with both access points down, the mesh framed in red, the header saying there is no connection to the cottage wifi and every device behind it grey, its state unknown">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/overview-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/overview-light.png" width="400" alt="A summer cottage's network, a 4G router and a wifi mesh of two access points, three cameras, four sensors and six plugs as green tiles, one heater plug red and named in the line under the title as not answering for 26 minutes">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/cut-off-dark.png">
+  <img src="https://raw.githubusercontent.com/jesmak/network-devices-card/main/docs/images/cut-off-light.png" width="400" alt="The same network with both access points down, the mesh framed in red, the header saying there is no connection to the cottage wifi and every device behind it grey, its state unknown">
+</picture>
 </p>
 
 ## What is it?
