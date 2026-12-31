@@ -33,8 +33,8 @@ Shelly, Zigbee2MQTT), a device tracker or any entity that goes unavailable when 
 
 ### With the Marketplace
 
-1. Open Settings › Marketplace, choose Add from link and paste `https://github.com/jesmak/network-devices-card`
-2. Open Network devices card in the Marketplace and choose Install
+1. Open Settings › Marketplace and search for Network devices card
+2. Open it and choose Install
 3. Refresh your browser
 
 ### Manual
@@ -257,6 +257,6 @@ MIT, see [LICENSE](LICENSE).
 [release-date-shield]: https://img.shields.io/github/release-date/jesmak/network-devices-card?style=for-the-badge
 [releases]: https://github.com/jesmak/network-devices-card/releases
 [downloads-shield]: https://img.shields.io/github/downloads/jesmak/network-devices-card/total.svg?style=for-the-badge
-[marketplace-shield]: https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge
+[marketplace-shield]: https://img.shields.io/badge/Marketplace-Default-green.svg?style=for-the-badge
 [marketplace]: https://my.home-assistant.io/redirect/marketplace_repository/?owner=jesmak&repository=network-devices-card&category=plugin
 [license-shield]: https://img.shields.io/github/license/jesmak/network-devices-card.svg?style=for-the-badge
